@@ -1,16 +1,28 @@
 import Link from "next/link";
-import { BarChart3, MessageSquareText, Target } from "lucide-react";
+import { BarChart3, MessageSquareText, Sparkles, Target } from "lucide-react";
 
 import { AppShell } from "@/components/app-shell";
 import { IconPill } from "@/components/icon-pill";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { futureActionProps } from "@/lib/future-actions";
+import { getCurrentUserId } from "@/lib/auth";
 import { landingPageContent } from "@/lib/mock-data";
+import { hasSupabaseEnv } from "@/lib/supabase/env";
 
 const capabilityIcons = [Target, MessageSquareText, BarChart3];
 
-export default function HomePage() {
+export const dynamic = "force-dynamic";
+
+export default async function HomePage() {
+  let isAuthed = false;
+  if (hasSupabaseEnv()) {
+    try {
+      isAuthed = Boolean(await getCurrentUserId());
+    } catch {
+      isAuthed = false;
+    }
+  }
+
   return (
     <AppShell>
       <section className="mx-auto max-w-5xl text-center">
@@ -24,16 +36,37 @@ export default function HomePage() {
           管理每一篇作文，获得教练级反馈，精准发现问题，一步步提升写作能力，稳步冲击理想分数。
         </p>
         <div className="mt-8 flex flex-col justify-center gap-4 sm:flex-row">
-          <Link href="/write">
-            <Button size="lg" {...futureActionProps("startPractice")}>
-              开始写作训练
-            </Button>
-          </Link>
-          <Link href="/report/demo">
-            <Button size="lg" variant="outline" {...futureActionProps("viewReport")}>
-              查看示例报告
-            </Button>
-          </Link>
+          {isAuthed ? (
+            <>
+              <Link href="/write">
+                <Button size="lg">开始写作训练</Button>
+              </Link>
+              <Link href="/dashboard">
+                <Button size="lg" variant="outline">
+                  进入成长看板
+                </Button>
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link href="/trial">
+                <Button size="lg">
+                  <Sparkles size={18} />
+                  免注册免费诊断 1 次
+                </Button>
+              </Link>
+              <Link href="/write">
+                <Button size="lg" variant="outline">
+                  登录并开始系统训练
+                </Button>
+              </Link>
+              <Link href="/report/demo">
+                <Button size="lg" variant="soft">
+                  查看示例报告
+                </Button>
+              </Link>
+            </>
+          )}
         </div>
       </section>
 

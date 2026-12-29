@@ -1,4 +1,23 @@
 import { createClient } from "@/lib/supabase/server";
+import {
+  CURRENT_LEVEL_OPTIONS,
+  TARGET_BAND_OPTIONS,
+  formatBandValue,
+  isValidCurrentLevelOption,
+  isValidTargetBandOption,
+  type CurrentLevelOption,
+  type TargetBandOption,
+} from "@/lib/profile-options";
+
+export {
+  CURRENT_LEVEL_OPTIONS,
+  TARGET_BAND_OPTIONS,
+  formatBandValue,
+  isValidCurrentLevelOption,
+  isValidTargetBandOption,
+  type CurrentLevelOption,
+  type TargetBandOption,
+};
 
 export type ProfileInput = {
   targetBand: number;
@@ -15,14 +34,6 @@ export const defaultProfileInput: ProfileInput = {
   mainGoal: "提分",
   onboardingCompleted: false,
 };
-
-export function formatBandValue(value: number | string | null | undefined) {
-  if (typeof value === "number") {
-    return value.toFixed(1);
-  }
-
-  return value ?? "7.0";
-}
 
 export async function ensureUserProfile(
   userId: string,

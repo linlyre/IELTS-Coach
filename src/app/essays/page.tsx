@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { requireOnboardedUser } from "@/lib/auth";
-import { futureActionProps } from "@/lib/future-actions";
 import { getEssayLibraryData } from "@/lib/learning-data";
 
 type EssaysPageProps = {
@@ -77,14 +76,17 @@ export default async function EssaysPage({ searchParams }: EssaysPageProps) {
               <p className="mt-2 text-sm leading-6 text-[#5F6B61]">
                 {essayLibraryData.focusDescription}
               </p>
-              <Button
-                className="mt-5"
-                type="button"
-                variant="soft"
-                {...futureActionProps("startTraining")}
+              <Link
+                href={
+                  essayLibraryData.latestReportId
+                    ? `/report/${essayLibraryData.latestReportId}#training-plan`
+                    : "/write"
+                }
               >
-                查看专注计划
-              </Button>
+                <Button className="mt-5" type="button" variant="soft">
+                  {essayLibraryData.latestReportId ? "查看专注计划" : "开始第一篇练习"}
+                </Button>
+              </Link>
             </CardContent>
           </Card>
           <Card>
@@ -169,11 +171,7 @@ export default async function EssaysPage({ searchParams }: EssaysPageProps) {
                     placeholder="搜索作文或题目"
                   />
                 </div>
-                <Button
-                  type="submit"
-                  variant="outline"
-                  {...futureActionProps("filterEssays")}
-                >
+                <Button type="submit" variant="outline">
                   <Filter size={16} />
                   筛选
                 </Button>
@@ -197,9 +195,16 @@ export default async function EssaysPage({ searchParams }: EssaysPageProps) {
                   {essayLibraryData.records.map((essay) => (
                     <tr className="border-t border-[#E9EEE8]" key={essay.id}>
                       <td className="min-w-0 px-4 py-4 align-middle">
-                        <p className="truncate font-medium text-[#102014]">
-                          {essay.title}
-                        </p>
+                        <div className="flex items-center gap-2">
+                          <p className="truncate font-medium text-[#102014]">
+                            {essay.title}
+                          </p>
+                          {essay.isRevision ? (
+                            <Badge className="shrink-0 px-2 py-0.5 text-[10px]" variant="soft">
+                              v2 复写
+                            </Badge>
+                          ) : null}
+                        </div>
                         <p className="mt-1 truncate text-xs text-[#8A938B]">
                           {essay.taskType} · {essay.wordCount} words
                         </p>
@@ -238,7 +243,6 @@ export default async function EssaysPage({ searchParams }: EssaysPageProps) {
                                 className="h-8 w-8 px-0"
                                 size="sm"
                                 variant="outline"
-                                {...futureActionProps("viewReport")}
                               >
                                 <FileText size={15} />
                               </Button>

@@ -4,7 +4,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireUserId } from "@/lib/auth";
-import { ensureUserProfile } from "@/lib/profile";
+import {
+  ensureUserProfile,
+  isValidCurrentLevelOption,
+  isValidTargetBandOption,
+} from "@/lib/profile";
 
 function getString(formData: FormData, key: string) {
   const value = formData.get(key);
@@ -22,12 +26,15 @@ function normalizeNext(next: string | null) {
 export async function saveOnboarding(formData: FormData) {
   const userId = await requireUserId("/onboarding");
   const targetBand = Number(getString(formData, "targetBand"));
-  const currentLevel = getString(formData, "currentLevel") || "不确定";
+  const rawCurrentLevel = getString(formData, "currentLevel") || "不确定";
+  const currentLevel = isValidCurrentLevelOption(rawCurrentLevel)
+    ? rawCurrentLevel
+    : "不确定";
   const examDate = getString(formData, "examDate") || null;
   const mainGoal = getString(formData, "mainGoal") || "提分";
   const next = normalizeNext(getString(formData, "next"));
 
-  if (![6.0, 6.5, 7.0, 7.5].includes(targetBand)) {
+  if (!isValidTargetBandOption(targetBand)) {
     redirect("/onboarding?message=请选择有效的目标分数。");
   }
 

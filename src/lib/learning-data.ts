@@ -1,9 +1,14 @@
 import "server-only";
 
 import type { UserProfile } from "@/lib/auth";
+import {
+  deriveEssayStatus,
+  getEssayStatusLabel,
+  type EssayStatus,
+} from "@/lib/essay-progress";
 import { createClient } from "@/lib/supabase/server";
+import { normalizeWeaknessTag } from "@/lib/weakness-taxonomy";
 
-type EssayStatus = "pending_reflection" | "in_progress" | "completed";
 type ReportStatus = "pending" | "completed" | "failed";
 type DrillStatus = "pending" | "completed";
 
@@ -13,9 +18,17 @@ type EssayRow = {
   topic_type: string | null;
   task_type: string;
   word_count: number;
+  parent_essay_id: string | null;
   status: EssayStatus;
   created_at: string;
 };
+
+type CoachMemoryJson = {
+  coach_memory?: {
+    weakness_pattern?: string;
+    suggested_strategy?: string;
+  };
+} | null;
 
 type ReportRow = {
   id: string;
@@ -24,6 +37,7 @@ type ReportRow = {
   diagnostic_band: number | null;
   biggest_gap: string | null;
   criteria: CriteriaJson | null;
+  ai_json?: CoachMemoryJson;
   created_at: string;
 };
 
@@ -93,13 +107,17 @@ function formatTrendDate(value: string) {
   return `${date.getMonth() + 1}/${date.getDate().toString().padStart(2, "0")}`;
 }
 
-function getDaysUntil(dateValue: string | null) {
+export function getDaysUntil(dateValue: string | null) {
   if (!dateValue) {
     return null;
   }
 
   const today = new Date();
   const target = new Date(`${dateValue}T00:00:00`);
+  if (Number.isNaN(target.getTime())) {
+    return null;
+  }
+
   const todayStart = new Date(
     today.getFullYear(),
     today.getMonth(),
@@ -135,37 +153,10 @@ function mapTaskType(taskType: string) {
 }
 
 function getEssayDisplayTitle(essay: EssayRow) {
-  return essay.topic_type?.trim() || (essay.task_type === "task_2" ? "Task 2 写作练习" : "写作练习");
-}
-
-function getReflectionStatus({
-  drills,
-  reflection,
-}: {
-  drills: DrillRow[];
-  reflection?: ReflectionRow;
-}) {
-  if (!reflection?.completed) {
-    return "待反思";
-  }
-
-  if (drills.length > 0 && drills.every((drill) => drill.status === "completed")) {
-    return "已完成";
-  }
-
-  return "进行中";
-}
-
-function getStatusFromReflection(reflectionStatus: string): EssayStatus {
-  if (reflectionStatus === "已完成") {
-    return "completed";
-  }
-
-  if (reflectionStatus === "进行中") {
-    return "in_progress";
-  }
-
-  return "pending_reflection";
+  return (
+    essay.topic_type?.trim() ||
+    (essay.task_type === "task_2" ? "Task 2 写作练习" : "写作练习")
+  );
 }
 
 function getCriteriaScore(criteria: CriteriaJson | null, key: keyof CriteriaJson) {
@@ -180,9 +171,7 @@ function getCriteriaAverage(reports: ReportRow[], targetBand: number) {
     const average =
       scores.length > 0
         ? Number(
-            (
-              scores.reduce((total, score) => total + score, 0) / scores.length
-            ).toFixed(1),
+            (scores.reduce((total, score) => total + score, 0) / scores.length).toFixed(1),
           )
         : 0;
 
@@ -207,10 +196,13 @@ function getWeaknessInsight({
   const tagCounts = new Map<string, number>();
 
   for (const tag of weaknessTags) {
-    tagCounts.set(tag.tag, (tagCounts.get(tag.tag) ?? 0) + 1);
+    const normalized = normalizeWeaknessTag(tag.tag, tag.category);
+    tagCounts.set(normalized, (tagCounts.get(normalized) ?? 0) + 1);
   }
 
-  const topTag = [...tagCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const topTagEntry = [...tagCounts.entries()].sort((a, b) => b[1] - a[1])[0];
+  const topTag = topTagEntry?.[0];
+  const topTagCount = topTagEntry?.[1] ?? 0;
 
   if (!weakestCriterion && !topTag) {
     return {
@@ -222,7 +214,7 @@ function getWeaknessInsight({
   return {
     currentBiggestGap: topTag ?? weakestCriterion?.name ?? "暂无数据",
     insight: topTag
-      ? `${topTag} 是近期出现频率最高的弱项，建议先用句子级练习稳定修正。`
+      ? `「${topTag}」近期出现 ${topTagCount} 次，是最高频的标准化弱项，建议优先通过句子级改写稳定修正。`
       : `${weakestCriterion?.name} 是当前均分最低的维度，下一篇作文优先围绕这一项复训。`,
   };
 }
@@ -261,12 +253,16 @@ async function fetchLearningRows(userId: string) {
     await Promise.all([
       supabase
         .from("essays")
-        .select("id,prompt,topic_type,task_type,word_count,status,created_at")
+        .select(
+          "id,prompt,topic_type,task_type,word_count,parent_essay_id,status,created_at",
+        )
         .eq("user_id", userId)
         .order("created_at", { ascending: false }),
       supabase
         .from("writing_reports")
-        .select("id,essay_id,status,diagnostic_band,biggest_gap,criteria,created_at")
+        .select(
+          "id,essay_id,status,diagnostic_band,biggest_gap,criteria,ai_json,created_at",
+        )
         .eq("user_id", userId)
         .order("created_at", { ascending: false }),
       supabase
@@ -304,32 +300,46 @@ export async function getEssayLibraryData({
     const report = reportByEssay.get(essay.id);
     const reportDrills = report ? (drillsByReport.get(report.id) ?? []) : [];
     const reflection = report ? reflectionByReport.get(report.id) : undefined;
-    const reflectionStatus = getReflectionStatus({
-      drills: reportDrills,
-      reflection,
-    });
-    const derivedStatus = report ? getStatusFromReflection(reflectionStatus) : essay.status;
     const completedDrills = reportDrills.filter(
       (drill) => drill.status === "completed",
     ).length;
+    const derivedStatus = report
+      ? deriveEssayStatus({
+          completedDrills,
+          reflectionCompleted: Boolean(reflection?.completed),
+          totalDrills: reportDrills.length,
+        })
+      : essay.status;
+    const statusLabel = getEssayStatusLabel(derivedStatus);
+
+    const diagnosticDisplay =
+      report?.status === "failed"
+        ? "失败"
+        : report?.status === "pending"
+          ? "分析中"
+          : (report?.diagnostic_band ?? "-");
+
+    const biggestGapDisplay =
+      report?.status === "failed"
+        ? "报告生成失败"
+        : report?.status === "pending"
+          ? "正在诊断"
+          : (report?.biggest_gap ?? "待生成");
 
     return {
-      biggestGap:
-        report?.status === "failed"
-          ? "报告生成失败"
-          : (report?.biggest_gap ?? "待生成"),
+      biggestGap: biggestGapDisplay,
       createdAt: formatCreatedAt(essay.created_at),
-      diagnosticBand:
-        report?.status === "failed" ? "失败" : (report?.diagnostic_band ?? "-"),
+      diagnosticBand: diagnosticDisplay,
       drillCompleted: completedDrills,
       drillTotal: reportDrills.length,
       id: essay.id,
+      isRevision: Boolean(essay.parent_essay_id),
       prompt: essay.prompt,
-      reflectionStatus,
+      reflectionStatus: statusLabel,
       reportId: report?.id ?? null,
       status: derivedStatus,
-      title: getEssayDisplayTitle(essay),
       taskType: mapTaskType(essay.task_type),
+      title: getEssayDisplayTitle(essay),
       wordCount: essay.word_count,
     };
   });
@@ -363,8 +373,7 @@ export async function getEssayLibraryData({
         report.status === "completed" && typeof report.diagnostic_band === "number",
     )
     .sort(
-      (a, b) =>
-        new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
+      (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
     );
   const improvementDelta =
     completedReports.length >= 2
@@ -375,6 +384,7 @@ export async function getEssayLibraryData({
           ).toFixed(1),
         )
       : 0;
+  const latestReportId = completedReports.at(-1)?.id ?? reports[0]?.id ?? null;
 
   return {
     bandTrend: completedReports.slice(-4).map((report) => ({
@@ -391,6 +401,7 @@ export async function getEssayLibraryData({
         : "提交第一篇 Task 2 作文后，这里会形成你的专注方向。",
     focusTitle: "Task 2 - 写作训练闭环",
     improvementDelta,
+    latestReportId,
     progress,
     records: filteredRecords,
   };
@@ -411,25 +422,146 @@ export async function getDashboardData({
         report.status === "completed" && typeof report.diagnostic_band === "number",
     )
     .sort(
-      (a, b) =>
-        new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
+      (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
     );
   const reportIds = completedReports.map((report) => report.id);
-  const { data: weaknessTags } =
+  const [{ data: weaknessTags }, { count: savedSentenceCount }] =
     reportIds.length > 0
-      ? await supabase
-          .from("weakness_tags")
-          .select("category,tag,severity")
-          .in("report_id", reportIds)
-      : { data: [] };
+      ? await Promise.all([
+          supabase
+            .from("weakness_tags")
+            .select("report_id,category,tag,severity")
+            .in("report_id", reportIds),
+          supabase
+            .from("improvement_preview_items")
+            .select("id", { count: "exact", head: true })
+            .eq("user_id", userId)
+            .in("report_id", reportIds)
+            .in("item_type", ["red_sentence", "yellow_sentence"]),
+        ])
+      : [{ data: [] }, { count: 0 }];
+  const weaknessTagRows = (weaknessTags ?? []) as Array<
+    WeaknessTagRow & { report_id?: string }
+  >;
   const criteriaAverage = getCriteriaAverage(
     completedReports,
     Number(profile.target_band),
   );
   const weaknessInsight = getWeaknessInsight({
     criteriaAverage,
-    weaknessTags: (weaknessTags ?? []) as WeaknessTagRow[],
+    weaknessTags: weaknessTagRows,
   });
+
+  // 1. 复写提分实证统计（v1 → v2）
+  const reportByEssayAll = getReportByEssay(reports);
+  const revisionComparisons = essays
+    .filter((essay) => Boolean(essay.parent_essay_id))
+    .map((essay) => {
+      const childReport = reportByEssayAll.get(essay.id);
+      const parentReport = essay.parent_essay_id
+        ? reportByEssayAll.get(essay.parent_essay_id)
+        : undefined;
+
+      if (
+        !childReport ||
+        childReport.status !== "completed" ||
+        typeof childReport.diagnostic_band !== "number" ||
+        !parentReport ||
+        parentReport.status !== "completed" ||
+        typeof parentReport.diagnostic_band !== "number"
+      ) {
+        return null;
+      }
+
+      const delta = Number(
+        (childReport.diagnostic_band - parentReport.diagnostic_band).toFixed(1),
+      );
+      return {
+        createdAt: formatCreatedAt(childReport.created_at),
+        currentBand: childReport.diagnostic_band,
+        delta,
+        parentBand: parentReport.diagnostic_band,
+        reportId: childReport.id,
+        title: getEssayDisplayTitle(essay),
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
+
+  const revisionSummary = {
+    averageDelta:
+      revisionComparisons.length > 0
+        ? Number(
+            (
+              revisionComparisons.reduce((sum, item) => sum + item.delta, 0) /
+              revisionComparisons.length
+            ).toFixed(1),
+          )
+        : 0,
+    bestDelta:
+      revisionComparisons.length > 0
+        ? Math.max(...revisionComparisons.map((item) => item.delta))
+        : 0,
+    recent: revisionComparisons.slice(0, 3),
+    revisionCount: revisionComparisons.length,
+  };
+
+  // 2. 弱项演进追踪（对比前期 vs 近期）
+  const midpoint = Math.floor(completedReports.length / 2);
+  const earlierReportIds = new Set(completedReports.slice(0, midpoint).map((r) => r.id));
+  const recentReportIds = new Set(completedReports.slice(midpoint).map((r) => r.id));
+  const earlierTagCounts = new Map<string, number>();
+  const recentTagCounts = new Map<string, number>();
+
+  for (const row of weaknessTagRows) {
+    const normalized = normalizeWeaknessTag(row.tag, row.category);
+    if (completedReports.length >= 2 && row.report_id) {
+      if (earlierReportIds.has(row.report_id)) {
+        earlierTagCounts.set(normalized, (earlierTagCounts.get(normalized) ?? 0) + 1);
+      } else if (recentReportIds.has(row.report_id)) {
+        recentTagCounts.set(normalized, (recentTagCounts.get(normalized) ?? 0) + 1);
+      }
+    } else {
+      recentTagCounts.set(normalized, (recentTagCounts.get(normalized) ?? 0) + 1);
+    }
+  }
+
+  const persistentWeaknesses = [...recentTagCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4)
+    .map(([tag, count]) => ({ count, tag }));
+
+  const improvedWeaknesses =
+    completedReports.length >= 2
+      ? [...earlierTagCounts.entries()]
+          .filter(([tag, earlierCount]) => (recentTagCounts.get(tag) ?? 0) < earlierCount)
+          .slice(0, 4)
+          .map(([tag, earlierCount]) => ({
+            earlierCount,
+            recentCount: recentTagCounts.get(tag) ?? 0,
+            tag,
+          }))
+      : [];
+
+  // 3. 私人教练记忆时间线
+  const coachMemoryTimeline = [...completedReports]
+    .reverse()
+    .slice(0, 3)
+    .map((report) => {
+      const pattern = report.ai_json?.coach_memory?.weakness_pattern?.trim();
+      const strategy = report.ai_json?.coach_memory?.suggested_strategy?.trim();
+      if (!pattern && !strategy) {
+        return null;
+      }
+
+      return {
+        band: report.diagnostic_band ?? 0,
+        date: formatTrendDate(report.created_at),
+        reportId: report.id,
+        suggestedStrategy: strategy ?? "",
+        weaknessPattern: pattern ?? "",
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
   const latestReport = completedReports.at(-1);
   const firstReport = completedReports[0];
   const completedDrills = drills.filter((drill) => drill.status === "completed").length;
@@ -443,16 +575,21 @@ export async function getDashboardData({
   const recentReportsByEssay = getReportByEssay(reports);
   const recentEssays = essays.slice(0, 5).map((essay) => {
     const report = recentReportsByEssay.get(essay.id);
+    const diagnosticBand =
+      report?.status === "failed"
+        ? "失败"
+        : report?.status === "pending"
+          ? "分析中"
+          : (report?.diagnostic_band ?? "-");
 
     return {
       createdAt: formatCreatedAt(essay.created_at),
-      diagnosticBand:
-        report?.status === "failed" ? "失败" : (report?.diagnostic_band ?? "-"),
+      diagnosticBand,
       id: essay.id,
       prompt: essay.prompt,
       reportId: report?.id ?? null,
-      title: getEssayDisplayTitle(essay),
       taskType: mapTaskType(essay.task_type),
+      title: getEssayDisplayTitle(essay),
     };
   });
   const currentBand = latestReport?.diagnostic_band ?? null;
@@ -467,6 +604,7 @@ export async function getDashboardData({
 
   return {
     bandTrend,
+    coachMemoryTimeline,
     criteriaAverage,
     currentBiggestGap: latestReport?.biggest_gap ?? weaknessInsight.currentBiggestGap,
     currentBand,
@@ -486,30 +624,42 @@ export async function getDashboardData({
         value: currentBand === null ? "-" : currentBand.toFixed(1),
       },
       {
+        detail:
+          revisionSummary.revisionCount > 0
+            ? `累计 ${revisionSummary.revisionCount} 次 v2 复写验证`
+            : "提交 v2 复写后自动统计",
+        key: "revisionDelta",
+        title: "复写平均提分",
+        value:
+          revisionSummary.revisionCount > 0
+            ? `${revisionSummary.averageDelta >= 0 ? "+" : ""}${revisionSummary.averageDelta.toFixed(1)}`
+            : "-",
+      },
+      {
         detail: `完成 ${completedDrills} / ${drills.length} 次训练`,
         key: "drillCompletion",
         title: "训练完成率",
         value: `${drillCompletionRate}%`,
       },
       {
-        detail: `当前共有 ${essays.length} 篇 Task 2`,
-        key: "totalEssays",
-        title: "累计作文数",
-        value: String(essays.length),
-      },
-      {
-        detail:
-          latestReport?.biggest_gap ?? weaknessInsight.insight,
-        key: "biggestGap",
-        title: "当前最大短板",
-        value: latestReport?.biggest_gap ?? weaknessInsight.currentBiggestGap,
+        detail: `累计 ${essays.length} 篇作文 · 点击进入闪卡复习`,
+        href: "/notebook",
+        key: "savedSentences",
+        title: "沉淀句型与错题",
+        value: String(savedSentenceCount ?? 0),
       },
     ],
     recentEssays,
+    revisionSummary,
+    savedSentenceCount: savedSentenceCount ?? 0,
     trendInsight:
       completedReports.length >= 2
         ? `最近 ${completedReports.length} 篇成功报告从 ${firstReport?.diagnostic_band?.toFixed(1)} 到 ${latestReport?.diagnostic_band?.toFixed(1)}，继续观察波动。`
         : "完成至少 2 篇成功报告后，这里会显示分数趋势洞察。",
+    weaknessEvolution: {
+      improved: improvedWeaknesses,
+      persistent: persistentWeaknesses,
+    },
     weaknessInsight: weaknessInsight.insight,
     weeklySuggestions: getWeeklySuggestions({
       currentBiggestGap: latestReport?.biggest_gap ?? weaknessInsight.currentBiggestGap,

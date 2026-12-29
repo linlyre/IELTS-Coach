@@ -36,7 +36,7 @@ function isLocalhost(origin: string) {
   }
 }
 
-async function getEmailRedirectTo() {
+async function getEmailRedirectTo(nextPath?: string) {
   const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "");
   const requestHeaders = await headers();
   const host = requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host");
@@ -49,6 +49,10 @@ async function getEmailRedirectTo() {
       : requestOrigin && !isLocalhost(requestOrigin)
         ? requestOrigin
         : (configuredSiteUrl ?? requestOrigin ?? "http://localhost:3000");
+
+  if (nextPath && nextPath !== "/write") {
+    return `${siteOrigin}/auth/confirm?next=${encodeURIComponent(nextPath)}`;
+  }
 
   return `${siteOrigin}/auth/confirm`;
 }
@@ -112,6 +116,7 @@ export async function signup(formData: FormData) {
   const email = getString(formData, "email");
   const password = getString(formData, "password");
   const confirmPassword = getString(formData, "confirmPassword");
+  const next = normalizeNext(getString(formData, "next"));
 
   if (!email || !password || !confirmPassword) {
     redirectWithMessage("/auth/signup", "请完整填写邮箱、密码和确认密码。");
@@ -126,7 +131,7 @@ export async function signup(formData: FormData) {
   }
 
   const supabase = await createClient();
-  const emailRedirectTo = await getEmailRedirectTo();
+  const emailRedirectTo = await getEmailRedirectTo(next);
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
@@ -142,7 +147,7 @@ export async function signup(formData: FormData) {
   if (data.session && data.user) {
     await ensureUserProfile(data.user.id);
     revalidatePath("/", "layout");
-    redirect("/onboarding");
+    redirect(`/onboarding?next=${encodeURIComponent(next)}`);
   }
 
   if (shouldResendSignupConfirmation(data.user)) {
@@ -159,9 +164,12 @@ export async function signup(formData: FormData) {
     }
   }
 
-  redirectWithMessage(
-    "/auth/login",
-    "注册已提交。请先查收确认邮件，再返回登录。",
-    "success",
-  );
+  const loginParams = new URLSearchParams({
+    message: "注册已提交。请先查收确认邮件，再返回登录。",
+    type: "success",
+  });
+  if (next !== "/write") {
+    loginParams.set("next", next);
+  }
+  redirect(`/auth/login?${loginParams.toString()}`);
 }

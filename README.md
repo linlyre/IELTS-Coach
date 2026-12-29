@@ -4,7 +4,7 @@
 
 欢迎大家尝试：<https://ielts-coach-sage.vercel.app/>
 
-（当前接入mimo-v2.5-pro模型）
+（当前接入 Google AI Studio Gemini 模型）
 
 ## 你可以用它做什么
 

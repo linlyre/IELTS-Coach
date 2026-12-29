@@ -2,10 +2,13 @@ import { NextResponse } from "next/server";
 
 import { syncEssayStatusForReport } from "@/lib/essay-progress";
 import { createClient } from "@/lib/supabase/server";
+import { isValidUuid } from "@/lib/writing-coach-service";
 
 type ReflectionRouteProps = {
   params: Promise<{ id: string }>;
 };
+
+const MAX_REFLECTION_LENGTH = 5000;
 
 function errorResponse(message: string, status: number) {
   return NextResponse.json({ error: message }, { status });
@@ -13,6 +16,11 @@ function errorResponse(message: string, status: number) {
 
 export async function PATCH(request: Request, { params }: ReflectionRouteProps) {
   const { id } = await params;
+
+  if (!isValidUuid(id)) {
+    return errorResponse("反思记录 ID 格式不正确。", 400);
+  }
+
   const supabase = await createClient();
   const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
   const userId = claimsData?.claims?.sub;
@@ -34,6 +42,13 @@ export async function PATCH(request: Request, { params }: ReflectionRouteProps) 
       ? (body as { note: string }).note.trim()
       : "";
 
+  if (note.length > MAX_REFLECTION_LENGTH) {
+    return errorResponse(
+      `反思笔记过长，请控制在 ${MAX_REFLECTION_LENGTH} 字符以内。`,
+      400,
+    );
+  }
+
   const { data: reflection, error } = await supabase
     .from("reflection_notes")
     .update({
@@ -45,8 +60,12 @@ export async function PATCH(request: Request, { params }: ReflectionRouteProps) 
     .select("id,report_id,note,completed")
     .maybeSingle();
 
-  if (error || !reflection) {
+  if (error) {
     return errorResponse("反思保存失败，请稍后重试。", 500);
+  }
+
+  if (!reflection) {
+    return errorResponse("未找到对应的反思记录。", 404);
   }
 
   await syncEssayStatusForReport({

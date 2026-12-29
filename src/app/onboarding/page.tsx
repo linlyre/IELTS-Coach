@@ -8,7 +8,11 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { getUserProfile, requireUserId } from "@/lib/auth";
 import { userProfile } from "@/lib/mock-data";
-import { formatBandValue } from "@/lib/profile";
+import {
+  CURRENT_LEVEL_OPTIONS,
+  TARGET_BAND_OPTIONS,
+  formatBandValue,
+} from "@/lib/profile-options";
 
 type OnboardingPageProps = {
   searchParams?: Promise<{
@@ -52,10 +56,11 @@ export default async function OnboardingPage({
                 name="targetBand"
                 required
               >
-                <option>6.0</option>
-                <option>6.5</option>
-                <option>7.0</option>
-                <option>7.5</option>
+                {TARGET_BAND_OPTIONS.map((band) => (
+                  <option key={band} value={band.toFixed(1)}>
+                    {band.toFixed(1)}
+                  </option>
+                ))}
               </Select>
             </label>
             <label className="space-y-2 text-sm font-medium text-[#102014]">
@@ -64,10 +69,11 @@ export default async function OnboardingPage({
                 defaultValue={profile?.current_level ?? userProfile.currentLevel}
                 name="currentLevel"
               >
-                <option>5.0</option>
-                <option>5.5</option>
-                <option>6.0</option>
-                <option>不确定</option>
+                {CURRENT_LEVEL_OPTIONS.map((level) => (
+                  <option key={level} value={level}>
+                    {level}
+                  </option>
+                ))}
               </Select>
             </label>
             <label className="space-y-2 text-sm font-medium text-[#102014]">

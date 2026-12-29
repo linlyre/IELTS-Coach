@@ -7,7 +7,12 @@ type ReportEventName =
 
 type ReportEventPayload = {
   durationMs?: number;
-  reason?: "mimo" | "parse" | "queue" | "rate_limit" | "storage";
+  estimatedCostUsd?: number | null;
+  model?: string;
+  promptTokens?: number | null;
+  completionTokens?: number | null;
+  provider?: "gemini";
+  reason?: "gemini" | "parse" | "queue" | "rate_limit" | "storage";
   reportId?: string;
   route: "api" | "regenerate" | "server_action";
 };
@@ -24,6 +29,7 @@ export function recordReportEvent(name: ReportEventName, payload: ReportEventPay
   console.info(
     JSON.stringify({
       event: name,
+      provider: payload.provider ?? "gemini",
       ...payload,
       timestamp: new Date().toISOString(),
     }),

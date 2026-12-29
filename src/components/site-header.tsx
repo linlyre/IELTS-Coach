@@ -6,29 +6,38 @@ import { useEffect, useState } from "react";
 import { BookOpen, GraduationCap } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { navItems } from "@/lib/mock-data";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
-export function SiteHeader() {
+export function SiteHeader({
+  initialIsAuthed = false,
+  latestReportHref = "/report/demo",
+}: {
+  initialIsAuthed?: boolean;
+  latestReportHref?: string;
+}) {
   const pathname = usePathname();
-  const [isAuthed, setIsAuthed] = useState(false);
+  const [authOverride, setAuthOverride] = useState<boolean | null>(null);
+  const isAuthed = authOverride ?? initialIsAuthed;
 
   useEffect(() => {
     const supabase = createClient();
 
-    supabase.auth.getUser().then(({ data }) => {
-      setIsAuthed(Boolean(data.user));
-    });
-
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      setIsAuthed(Boolean(session?.user));
+      setAuthOverride(Boolean(session?.user));
     });
 
     return () => {
       data.subscription.unsubscribe();
     };
   }, []);
+
+  const navItems = [
+    { href: "/essays", label: "作文档案" },
+    { href: latestReportHref, label: "教练报告" },
+    { href: "/notebook", label: "句型错题本" },
+    { href: "/dashboard", label: "成长看板" },
+  ];
 
   return (
     <header className="flex flex-col gap-5 border-b border-[#E9EEE8] px-6 py-5 sm:px-10 lg:flex-row lg:items-center lg:justify-between lg:px-14">

@@ -44,7 +44,7 @@ export function ReportRegenerateButton({ reportId }: { reportId: string }) {
         type="button"
       >
         <RotateCcw size={16} />
-        {isRegenerating ? "重新生成中..." : "重新生成报告"}
+        {isRegenerating ? "正在重新提交..." : "重新生成报告"}
       </Button>
       <StatusMessage message={message} />
     </div>

@@ -61,7 +61,7 @@ export function ReflectionNoteCard({
   }
 
   return (
-    <Card>
+    <Card id="reflection-section">
       <CardHeader>
         <CardTitle>反思</CardTitle>
       </CardHeader>

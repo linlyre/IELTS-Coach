@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { isValidTargetBandOption } from "@/lib/profile-options";
+
 function coerceNumber(value: unknown) {
   if (typeof value !== "string") {
     return value;
@@ -34,113 +36,95 @@ const bandScoreSchema = z.preprocess(
     .number()
     .min(0)
     .max(9)
-    .refine((value) => Number.isInteger(value * 2), {
-      message: "Score must use 0.5 increments",
-    }),
+    .transform((value) => Math.round(value * 2) / 2),
 );
 const nonEmptyStringSchema = z.string().trim().min(1);
 
-const criterionSchema = z
-  .object({
-    score: bandScoreSchema,
-    comment: nonEmptyStringSchema,
-  })
-  .strict();
+const criterionSchema = z.object({
+  score: bandScoreSchema,
+  comment: nonEmptyStringSchema,
+});
 
-export const writingReportSchema = z
-  .object({
-    coach_summary: nonEmptyStringSchema,
-    diagnostic_band: bandScoreSchema,
-    target_band: numberSchema.refine((value) => [6, 6.5, 7, 7.5].includes(value), {
-      message: "target_band must be one of 6.0, 6.5, 7.0, 7.5",
-    }),
-    word_count: z.preprocess(coerceNumber, z.number().int().min(0)),
-    biggest_gap: nonEmptyStringSchema,
-    priority_fix: nonEmptyStringSchema,
-    next_practice_suggestion: nonEmptyStringSchema,
-    criteria: z
-      .object({
-        task_response: criterionSchema,
-        coherence_cohesion: criterionSchema,
-        lexical_resource: criterionSchema,
-        grammar_range_accuracy: criterionSchema,
-      })
-      .strict(),
-    weakness_tags: z
+export const writingReportSchema = z.object({
+  coach_summary: nonEmptyStringSchema,
+  diagnostic_band: bandScoreSchema,
+  target_band: numberSchema.refine((value) => isValidTargetBandOption(value), {
+    message: "target_band must be one of 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5",
+  }),
+  word_count: z.preprocess(coerceNumber, z.number().int().min(0)),
+  biggest_gap: nonEmptyStringSchema,
+  priority_fix: nonEmptyStringSchema,
+  next_practice_suggestion: nonEmptyStringSchema,
+  criteria: z.object({
+    task_response: criterionSchema,
+    coherence_cohesion: criterionSchema,
+    lexical_resource: criterionSchema,
+    grammar_range_accuracy: criterionSchema,
+  }),
+  weakness_tags: z
+    .array(
+      z.object({
+        category: nonEmptyStringSchema,
+        tag: nonEmptyStringSchema,
+        severity: z.enum(["low", "medium", "high"]),
+        explanation: nonEmptyStringSchema,
+        evidence: nonEmptyStringSchema,
+      }),
+    )
+    .min(1),
+  improvement_preview: z.object({
+    original_essay: z.string().optional(),
+    red_sentences: z.array(
+      z.object({
+        original: nonEmptyStringSchema,
+        ai_answer: nonEmptyStringSchema,
+        issue_type: nonEmptyStringSchema,
+        category: nonEmptyStringSchema,
+        explanation: nonEmptyStringSchema,
+      }),
+    ),
+    yellow_sentences: z.array(
+      z.object({
+        original: nonEmptyStringSchema,
+        ai_improvement: nonEmptyStringSchema,
+        issue_type: nonEmptyStringSchema,
+        category: nonEmptyStringSchema,
+        why_it_works: nonEmptyStringSchema,
+        practice_tip: nonEmptyStringSchema,
+      }),
+    ),
+    criteria_advice: z
       .array(
-        z
-          .object({
-            category: nonEmptyStringSchema,
-            tag: nonEmptyStringSchema,
-            severity: z.enum(["low", "medium", "high"]),
-            explanation: nonEmptyStringSchema,
-            evidence: nonEmptyStringSchema,
-          })
-          .strict(),
+        z.object({
+          category: nonEmptyStringSchema,
+          evaluation: nonEmptyStringSchema,
+          evidence: nonEmptyStringSchema,
+          next_step: nonEmptyStringSchema,
+        }),
       )
       .min(1),
-    improvement_preview: z
-      .object({
-        original_essay: nonEmptyStringSchema,
-        red_sentences: z.array(
-          z
-            .object({
-              original: nonEmptyStringSchema,
-              ai_answer: nonEmptyStringSchema,
-              issue_type: nonEmptyStringSchema,
-              category: nonEmptyStringSchema,
-              explanation: nonEmptyStringSchema,
-            })
-            .strict(),
+  }),
+  reflection_questions: z.array(nonEmptyStringSchema).min(1).max(4),
+  training_plan: z
+    .array(
+      z.object({
+        title: nonEmptyStringSchema,
+        description: nonEmptyStringSchema,
+        estimated_minutes: z.preprocess(
+          coerceNumber,
+          z.number().transform((value) => Math.max(1, Math.round(value))),
         ),
-        yellow_sentences: z.array(
-          z
-            .object({
-              original: nonEmptyStringSchema,
-              ai_improvement: nonEmptyStringSchema,
-              issue_type: nonEmptyStringSchema,
-              category: nonEmptyStringSchema,
-              why_it_works: nonEmptyStringSchema,
-              practice_tip: nonEmptyStringSchema,
-            })
-            .strict(),
-        ),
-        criteria_advice: z
-          .array(
-            z
-              .object({
-                category: nonEmptyStringSchema,
-                evaluation: nonEmptyStringSchema,
-                evidence: nonEmptyStringSchema,
-                next_step: nonEmptyStringSchema,
-              })
-              .strict(),
-          )
-          .min(4),
-      })
-      .strict(),
-    reflection_questions: z.array(nonEmptyStringSchema).min(2).max(3),
-    training_plan: z
-      .array(
-        z
-          .object({
-            title: nonEmptyStringSchema,
-            description: nonEmptyStringSchema,
-            estimated_minutes: z.preprocess(coerceNumber, z.number().int().min(1)),
-            focus_area: nonEmptyStringSchema,
-          })
-          .strict(),
-      )
-      .length(3),
-    coach_memory: z
-      .object({
-        weakness_pattern: nonEmptyStringSchema,
-        suggested_strategy: nonEmptyStringSchema,
-      })
-      .strict(),
-    disclaimer: nonEmptyStringSchema,
-  })
-  .strict();
+        focus_area: nonEmptyStringSchema,
+      }),
+    )
+    .min(1)
+    .max(4),
+  coach_memory: z.object({
+    weakness_pattern: nonEmptyStringSchema,
+    suggested_strategy: nonEmptyStringSchema,
+  }),
+  disclaimer: nonEmptyStringSchema,
+});
 
 export type WritingReportJson = z.infer<typeof writingReportSchema>;
 

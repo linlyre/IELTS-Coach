@@ -1,5 +1,8 @@
 import "server-only";
 
+import { TARGET_BAND_OPTIONS } from "@/lib/profile-options";
+import { CANONICAL_CRITERIA } from "@/lib/weakness-taxonomy";
+
 type ChatMessage = {
   role: "system" | "user";
   content: string;
@@ -8,6 +11,12 @@ type ChatMessage = {
 type GeminiPart = {
   text?: string;
   thought?: boolean;
+};
+
+type GeminiUsageMetadata = {
+  promptTokenCount?: number;
+  candidatesTokenCount?: number;
+  totalTokenCount?: number;
 };
 
 type GeminiGenerateContentResponse = {
@@ -20,9 +29,23 @@ type GeminiGenerateContentResponse = {
   promptFeedback?: {
     blockReason?: string;
   };
+  usageMetadata?: GeminiUsageMetadata;
   error?: {
     message?: string;
   };
+};
+
+export type GeminiUsageSummary = {
+  promptTokens: number | null;
+  completionTokens: number | null;
+  totalTokens: number | null;
+};
+
+export type GeminiCompletionResult = {
+  text: string;
+  model: string;
+  usage: GeminiUsageSummary;
+  estimatedCostUsd: number | null;
 };
 
 const DEFAULT_GEMINI_API_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
@@ -30,6 +53,160 @@ const DEFAULT_GEMINI_MODEL_NAME = "gemini-3.5-flash-lite";
 const DEFAULT_GEMINI_TIMEOUT_MS = 120_000;
 const DEFAULT_GEMINI_MAX_RETRIES = 2;
 const DEFAULT_GEMINI_RETRY_BASE_DELAY_MS = 800;
+
+const CRITERION_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    score: { type: "NUMBER" },
+    comment: { type: "STRING" },
+  },
+  required: ["score", "comment"],
+};
+
+const WRITING_REPORT_RESPONSE_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    coach_summary: { type: "STRING" },
+    diagnostic_band: { type: "NUMBER" },
+    target_band: {
+      type: "NUMBER",
+      enum: [...TARGET_BAND_OPTIONS],
+    },
+    word_count: { type: "INTEGER" },
+    biggest_gap: {
+      type: "STRING",
+      enum: [...CANONICAL_CRITERIA],
+    },
+    priority_fix: { type: "STRING" },
+    next_practice_suggestion: { type: "STRING" },
+    criteria: {
+      type: "OBJECT",
+      properties: {
+        task_response: CRITERION_SCHEMA,
+        coherence_cohesion: CRITERION_SCHEMA,
+        lexical_resource: CRITERION_SCHEMA,
+        grammar_range_accuracy: CRITERION_SCHEMA,
+      },
+      required: [
+        "task_response",
+        "coherence_cohesion",
+        "lexical_resource",
+        "grammar_range_accuracy",
+      ],
+    },
+    weakness_tags: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          category: { type: "STRING", enum: [...CANONICAL_CRITERIA] },
+          tag: { type: "STRING" },
+          severity: { type: "STRING", enum: ["low", "medium", "high"] },
+          explanation: { type: "STRING" },
+          evidence: { type: "STRING" },
+        },
+        required: ["category", "tag", "severity", "explanation", "evidence"],
+      },
+    },
+    improvement_preview: {
+      type: "OBJECT",
+      properties: {
+        red_sentences: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            properties: {
+              original: { type: "STRING" },
+              ai_answer: { type: "STRING" },
+              issue_type: { type: "STRING" },
+              category: { type: "STRING", enum: [...CANONICAL_CRITERIA] },
+              explanation: { type: "STRING" },
+            },
+            required: ["original", "ai_answer", "issue_type", "category", "explanation"],
+          },
+        },
+        yellow_sentences: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            properties: {
+              original: { type: "STRING" },
+              ai_improvement: { type: "STRING" },
+              issue_type: { type: "STRING" },
+              category: { type: "STRING", enum: [...CANONICAL_CRITERIA] },
+              why_it_works: { type: "STRING" },
+              practice_tip: { type: "STRING" },
+            },
+            required: [
+              "original",
+              "ai_improvement",
+              "issue_type",
+              "category",
+              "why_it_works",
+              "practice_tip",
+            ],
+          },
+        },
+        criteria_advice: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            properties: {
+              category: { type: "STRING", enum: [...CANONICAL_CRITERIA] },
+              evaluation: { type: "STRING" },
+              evidence: { type: "STRING" },
+              next_step: { type: "STRING" },
+            },
+            required: ["category", "evaluation", "evidence", "next_step"],
+          },
+        },
+      },
+      required: ["red_sentences", "yellow_sentences", "criteria_advice"],
+    },
+    reflection_questions: {
+      type: "ARRAY",
+      items: { type: "STRING" },
+    },
+    training_plan: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          title: { type: "STRING" },
+          description: { type: "STRING" },
+          estimated_minutes: { type: "INTEGER" },
+          focus_area: { type: "STRING", enum: [...CANONICAL_CRITERIA] },
+        },
+        required: ["title", "description", "estimated_minutes", "focus_area"],
+      },
+    },
+    coach_memory: {
+      type: "OBJECT",
+      properties: {
+        weakness_pattern: { type: "STRING" },
+        suggested_strategy: { type: "STRING" },
+      },
+      required: ["weakness_pattern", "suggested_strategy"],
+    },
+    disclaimer: { type: "STRING" },
+  },
+  required: [
+    "coach_summary",
+    "diagnostic_band",
+    "target_band",
+    "word_count",
+    "biggest_gap",
+    "priority_fix",
+    "next_practice_suggestion",
+    "criteria",
+    "weakness_tags",
+    "improvement_preview",
+    "reflection_questions",
+    "training_plan",
+    "coach_memory",
+    "disclaimer",
+  ],
+};
 
 function getGeminiEndpoint(model: string) {
   const baseUrl = (
@@ -39,57 +216,81 @@ function getGeminiEndpoint(model: string) {
   return `${baseUrl}/models/${encodeURIComponent(model)}:generateContent`;
 }
 
-function getPositiveNumber(names: string[], fallback: number) {
-  for (const name of names) {
-    const raw = process.env[name];
-    if (raw === undefined || raw.trim() === "") {
-      continue;
-    }
-
-    const value = Number(raw);
-    if (Number.isFinite(value) && value > 0) {
-      return value;
-    }
+function getPositiveNumber(name: string, fallback: number) {
+  const raw = process.env[name];
+  if (raw === undefined || raw.trim() === "") {
+    return fallback;
   }
 
-  return fallback;
+  const value = Number(raw);
+  return Number.isFinite(value) && value > 0 ? value : fallback;
 }
 
-function getNonNegativeInteger(names: string[], fallback: number) {
-  for (const name of names) {
-    const raw = process.env[name];
-    if (raw === undefined || raw.trim() === "") {
-      continue;
-    }
-
-    const value = Number(raw);
-    if (Number.isInteger(value) && value >= 0) {
-      return value;
-    }
+function getNonNegativeInteger(name: string, fallback: number) {
+  const raw = process.env[name];
+  if (raw === undefined || raw.trim() === "") {
+    return fallback;
   }
 
-  return fallback;
+  const value = Number(raw);
+  return Number.isInteger(value) && value >= 0 ? value : fallback;
 }
 
 function getGeminiTimeoutMs() {
-  return getPositiveNumber(
-    ["GEMINI_TIMEOUT_MS", "MIMO_TIMEOUT_MS"],
-    DEFAULT_GEMINI_TIMEOUT_MS,
-  );
+  return getPositiveNumber("GEMINI_TIMEOUT_MS", DEFAULT_GEMINI_TIMEOUT_MS);
 }
 
 function getGeminiMaxRetries() {
-  return getNonNegativeInteger(
-    ["GEMINI_MAX_RETRIES", "MIMO_MAX_RETRIES"],
-    DEFAULT_GEMINI_MAX_RETRIES,
-  );
+  return getNonNegativeInteger("GEMINI_MAX_RETRIES", DEFAULT_GEMINI_MAX_RETRIES);
 }
 
 function getGeminiRetryBaseDelayMs() {
   return getPositiveNumber(
-    ["GEMINI_RETRY_BASE_DELAY_MS", "MIMO_RETRY_BASE_DELAY_MS"],
+    "GEMINI_RETRY_BASE_DELAY_MS",
     DEFAULT_GEMINI_RETRY_BASE_DELAY_MS,
   );
+}
+
+export function getPrimaryGeminiModelName() {
+  return process.env.GEMINI_MODEL_NAME?.trim() || DEFAULT_GEMINI_MODEL_NAME;
+}
+
+function getCandidateGeminiModels() {
+  const primary = getPrimaryGeminiModelName();
+  const fallback = process.env.GEMINI_FALLBACK_MODEL_NAME?.trim();
+
+  if (fallback && fallback !== primary) {
+    return [primary, fallback];
+  }
+
+  return [primary];
+}
+
+function estimateGeminiCostUsd(model: string, usage: GeminiUsageSummary): number | null {
+  if (usage.promptTokens === null && usage.completionTokens === null) {
+    return null;
+  }
+
+  const normalized = model.toLowerCase();
+  // 每百万 Token 的保守估算单价（USD），用于原型阶段单位经济模型监控
+  let inputPerMillion = 0.1;
+  let outputPerMillion = 0.4;
+
+  if (normalized.includes("pro") || normalized.includes("carbon")) {
+    inputPerMillion = 1.25;
+    outputPerMillion = 5.0;
+  } else if (normalized.includes("neon")) {
+    inputPerMillion = 0.5;
+    outputPerMillion = 2.0;
+  } else if (normalized.includes("flash") && !normalized.includes("lite")) {
+    inputPerMillion = 0.3;
+    outputPerMillion = 2.5;
+  }
+
+  const promptCost = ((usage.promptTokens ?? 0) / 1_000_000) * inputPerMillion;
+  const outputCost = ((usage.completionTokens ?? 0) / 1_000_000) * outputPerMillion;
+
+  return Number((promptCost + outputCost).toFixed(6));
 }
 
 function sleep(ms: number) {
@@ -98,6 +299,14 @@ function sleep(ms: number) {
 
 function isRetriableStatus(status: number) {
   return status === 408 || status === 429 || status >= 500;
+}
+
+function isSchemaUnsupportedError(status: number, message?: string) {
+  if (status !== 400 || !message) {
+    return false;
+  }
+
+  return /responseschema|response_schema|schema/i.test(message);
 }
 
 function getRetryDelayMs(response: Response, attempt: number) {
@@ -114,7 +323,16 @@ function getRetryDelayMs(response: Response, attempt: number) {
   return getGeminiRetryBaseDelayMs() * 2 ** attempt;
 }
 
-function buildGeminiRequestBody(messages: ChatMessage[]) {
+export type GeminiCompletionOptions = {
+  responseSchema?: Record<string, unknown> | null;
+  temperature?: number;
+};
+
+function buildGeminiRequestBody(
+  messages: ChatMessage[],
+  responseSchema: Record<string, unknown> | null,
+  temperature: number,
+) {
   const systemTexts = messages
     .filter((message) => message.role === "system")
     .map((message) => message.content.trim())
@@ -136,8 +354,9 @@ function buildGeminiRequestBody(messages: ChatMessage[]) {
       : {}),
     contents,
     generationConfig: {
-      temperature: 0.2,
+      temperature,
       responseMimeType: "application/json",
+      ...(responseSchema ? { responseSchema } : {}),
     },
   };
 }
@@ -146,17 +365,23 @@ async function fetchGeminiContent({
   apiKey,
   messages,
   model,
+  responseSchema,
+  temperature,
 }: {
   apiKey: string;
   messages: ChatMessage[];
   model: string;
+  responseSchema: Record<string, unknown> | null;
+  temperature: number;
 }) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), getGeminiTimeoutMs());
 
   try {
     return await fetch(getGeminiEndpoint(model), {
-      body: JSON.stringify(buildGeminiRequestBody(messages)),
+      body: JSON.stringify(
+        buildGeminiRequestBody(messages, responseSchema, temperature),
+      ),
       headers: {
         "Content-Type": "application/json",
         "x-goog-api-key": apiKey,
@@ -199,15 +424,46 @@ function extractGeminiText(payload: GeminiGenerateContentResponse) {
   throw new Error("Gemini API returned an empty message");
 }
 
-export async function createGeminiChatCompletion(messages: ChatMessage[]) {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  const model = process.env.GEMINI_MODEL_NAME?.trim() || DEFAULT_GEMINI_MODEL_NAME;
+function extractUsageSummary(payload: GeminiGenerateContentResponse): GeminiUsageSummary {
+  const metadata = payload.usageMetadata;
+  const promptTokens =
+    typeof metadata?.promptTokenCount === "number" ? metadata.promptTokenCount : null;
+  const completionTokens =
+    typeof metadata?.candidatesTokenCount === "number"
+      ? metadata.candidatesTokenCount
+      : null;
+  const totalTokens =
+    typeof metadata?.totalTokenCount === "number"
+      ? metadata.totalTokenCount
+      : promptTokens !== null || completionTokens !== null
+        ? (promptTokens ?? 0) + (completionTokens ?? 0)
+        : null;
 
-  if (!apiKey) {
-    throw new Error("GEMINI_API_KEY is not configured");
-  }
+  return {
+    completionTokens,
+    promptTokens,
+    totalTokens,
+  };
+}
 
+async function runSingleGeminiModel({
+  apiKey,
+  messages,
+  model,
+  options,
+}: {
+  apiKey: string;
+  messages: ChatMessage[];
+  model: string;
+  options?: GeminiCompletionOptions;
+}): Promise<GeminiCompletionResult> {
   const maxRetries = getGeminiMaxRetries();
+  const configuredSchema =
+    options?.responseSchema === undefined
+      ? WRITING_REPORT_RESPONSE_SCHEMA
+      : options.responseSchema;
+  const temperature = options?.temperature ?? 0.2;
+  let activeSchema: Record<string, unknown> | null = configuredSchema;
 
   for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
     let response: Response;
@@ -217,6 +473,8 @@ export async function createGeminiChatCompletion(messages: ChatMessage[]) {
         apiKey,
         messages,
         model,
+        responseSchema: activeSchema,
+        temperature,
       });
     } catch (error) {
       if (attempt < maxRetries) {
@@ -232,16 +490,57 @@ export async function createGeminiChatCompletion(messages: ChatMessage[]) {
       .catch(() => ({}))) as GeminiGenerateContentResponse;
 
     if (!response.ok) {
+      if (
+        activeSchema &&
+        isSchemaUnsupportedError(response.status, payload.error?.message)
+      ) {
+        activeSchema = null;
+        attempt -= 1;
+        continue;
+      }
+
       if (attempt < maxRetries && isRetriableStatus(response.status)) {
         await sleep(getRetryDelayMs(response, attempt));
         continue;
       }
 
-      throw new Error(payload.error?.message ?? "Gemini API request failed");
+      throw new Error(payload.error?.message ?? `Gemini API request failed (${model})`);
     }
 
-    return extractGeminiText(payload);
+    const text = extractGeminiText(payload);
+    const usage = extractUsageSummary(payload);
+
+    return {
+      estimatedCostUsd: estimateGeminiCostUsd(model, usage),
+      model,
+      text,
+      usage,
+    };
   }
 
-  throw new Error("Gemini API request failed");
+  throw new Error(`Gemini API request failed (${model})`);
+}
+
+export async function createGeminiChatCompletion(
+  messages: ChatMessage[],
+  options?: GeminiCompletionOptions,
+): Promise<GeminiCompletionResult> {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY is not configured");
+  }
+
+  const models = getCandidateGeminiModels();
+  let lastError: unknown;
+
+  for (const model of models) {
+    try {
+      return await runSingleGeminiModel({ apiKey, messages, model, options });
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  throw lastError instanceof Error ? lastError : new Error("Gemini API request failed");
 }
