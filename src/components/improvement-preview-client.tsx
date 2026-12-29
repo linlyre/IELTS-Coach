@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
+  ArrowLeft,
   ArrowRight,
-  CheckCircle2,
   Highlighter,
   Lightbulb,
+  MousePointerClick,
+  X,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -46,12 +48,21 @@ type CriteriaAdviceItem = {
   nextStep: string;
 };
 
+type UnifiedAnnotationItem =
+  | {
+      type: "red";
+      data: RedSentenceItem;
+    }
+  | {
+      type: "yellow";
+      data: YellowSentenceItem;
+    };
+
 export function ImprovementPreviewClient({
   criteriaAdvice,
   isGuestTrial = false,
   originalEssay,
   redSentences,
-  reportId,
   yellowSentences,
 }: {
   criteriaAdvice: CriteriaAdviceItem[];
@@ -61,301 +72,468 @@ export function ImprovementPreviewClient({
   reportId: string;
   yellowSentences: YellowSentenceItem[];
 }) {
+  const [activeTab, setActiveTab] = useState<"annotations" | "criteria">("annotations");
+  const [filterType, setFilterType] = useState<"all" | "red" | "yellow">("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const annotations = useMemo<HighlightAnnotation[]>(
+  const allItems = useMemo<UnifiedAnnotationItem[]>(
     () => [
-      ...redSentences.map((item) => ({
-        id: item.id,
-        text: item.original,
-        type: "red" as const,
-      })),
-      ...yellowSentences.map((item) => ({
-        id: item.id,
-        text: item.original,
-        type: "yellow" as const,
-      })),
+      ...redSentences.map((data) => ({ data, type: "red" as const })),
+      ...yellowSentences.map((data) => ({ data, type: "yellow" as const })),
     ],
     [redSentences, yellowSentences],
   );
 
-  function selectAnnotation(id: string, targetPrefix: "card" | "mark") {
-    setSelectedId(id);
-    const targetElement = document.getElementById(`${targetPrefix}-${id}`);
-    if (targetElement) {
-      targetElement.scrollIntoView({ behavior: "smooth", block: "center" });
+  const filteredItems = useMemo(() => {
+    if (filterType === "all") {
+      return allItems;
+    }
+
+    return allItems.filter((item) => item.type === filterType);
+  }, [allItems, filterType]);
+
+  const itemIndexMap = useMemo(() => {
+    const map = new Map<string, number>();
+    filteredItems.forEach((item, index) => {
+      map.set(item.data.id, index);
+    });
+    return map;
+  }, [filteredItems]);
+
+  const selectedIndex =
+    selectedId !== null ? (itemIndexMap.get(selectedId) ?? -1) : -1;
+  const selectedItem = selectedIndex >= 0 ? filteredItems[selectedIndex] : null;
+
+  const annotations = useMemo<HighlightAnnotation[]>(
+    () =>
+      filteredItems.map((item) => ({
+        id: item.data.id,
+        text: item.data.original,
+        type: item.type,
+      })),
+    [filteredItems],
+  );
+
+  useEffect(() => {
+    if (activeTab !== "annotations" || filteredItems.length === 0) {
+      return;
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      if (event.key === "Escape" && selectedId !== null) {
+        setSelectedId(null);
+        return;
+      }
+
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        const nextIndex =
+          selectedIndex >= 0 ? (selectedIndex + 1) % filteredItems.length : 0;
+        setSelectedId(filteredItems[nextIndex].data.id);
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        const prevIndex =
+          selectedIndex >= 0
+            ? (selectedIndex - 1 + filteredItems.length) % filteredItems.length
+            : filteredItems.length - 1;
+        setSelectedId(filteredItems[prevIndex].data.id);
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [activeTab, filteredItems, selectedId, selectedIndex]);
+
+  function handleFilterChange(nextFilter: "all" | "red" | "yellow") {
+    setFilterType(nextFilter);
+    setSelectedId(null);
+  }
+
+  function stepSelection(direction: -1 | 1) {
+    if (filteredItems.length === 0) {
+      return;
+    }
+
+    const nextIndex =
+      selectedIndex >= 0
+        ? (selectedIndex + direction + filteredItems.length) % filteredItems.length
+        : 0;
+    const nextId = filteredItems[nextIndex].data.id;
+    setSelectedId(nextId);
+
+    const markEl = document.getElementById(`mark-${nextId}`);
+    if (markEl) {
+      markEl.scrollIntoView({ behavior: "smooth", block: "center" });
     }
   }
 
   return (
-    <>
-      <section className="grid gap-5 xl:grid-cols-[1.05fr_0.95fr]">
-        <Card className="xl:sticky xl:top-6 xl:self-start">
-          <CardHeader>
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <CardTitle>原始作文提升预览</CardTitle>
-              <div className="flex flex-wrap gap-2">
-                <Badge className="bg-[#FCE7E2] text-[#8F3125]">
-                  标红：错误修正（{redSentences.length}）
-                </Badge>
-                <Badge className="bg-[#FFF3BF] text-[#6F4A00]">
-                  标黄：表达提分（{yellowSentences.length}）
-                </Badge>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <div className="rounded-[20px] border border-[#E9EEE8] bg-[#FAFBF7] p-5">
-              {originalEssay.map((paragraph, pIndex) => {
-                const segments = buildHighlightedSegments(paragraph, annotations);
-
-                return (
-                  <p
-                    className="mb-5 text-sm leading-8 text-[#102014] last:mb-0"
-                    key={`paragraph-${pIndex}`}
-                  >
-                    {segments.map((segment) => {
-                      if (!segment.annotation) {
-                        return <span key={segment.key}>{segment.text}</span>;
-                      }
-
-                      const isSelected = selectedId === segment.annotation.id;
-                      const isRed = segment.annotation.type === "red";
-
-                      return (
-                        <mark
-                          className={cn(
-                            "cursor-pointer rounded-md px-1 py-0.5 transition",
-                            isRed
-                              ? "bg-[#FCE7E2] text-[#8F3125] hover:bg-[#F9D2C9]"
-                              : "bg-[#FFF3BF] text-[#6F4A00] hover:bg-[#FCE892]",
-                            isSelected &&
-                              (isRed
-                                ? "ring-2 ring-[#A33F31] ring-offset-1"
-                                : "ring-2 ring-[#8A5A00] ring-offset-1"),
-                          )}
-                          id={`mark-${segment.annotation.id}`}
-                          key={segment.key}
-                          onClick={() =>
-                            selectAnnotation(segment.annotation!.id, "card")
-                          }
-                          role="button"
-                          tabIndex={0}
-                          onKeyDown={(event) => {
-                            if (event.key === "Enter" || event.key === " ") {
-                              event.preventDefault();
-                              selectAnnotation(segment.annotation!.id, "card");
-                            }
-                          }}
-                        >
-                          {segment.text}
-                        </mark>
-                      );
-                    })}
-                  </p>
-                );
-              })}
-            </div>
-            <p className="flex items-start gap-2 rounded-2xl bg-[#E8F1E7] px-4 py-3 text-sm leading-6 text-[#5F6B61]">
-              <CheckCircle2 className="mt-0.5 shrink-0 text-[#2F6B45]" size={18} />
-              点击左侧任意高亮句，或右侧任意批改卡片，即可双向联动定位。
-            </p>
-          </CardContent>
-        </Card>
-
-        <div className="space-y-5">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <AlertTriangle className="text-[#A33F31]" size={20} />
-                标红句：准确性修正（AI 解答）
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {redSentences.length === 0 ? (
-                <p className="text-sm text-[#5F6B61]">
-                  本篇暂未发现明显影响理解的标红错误句。
-                </p>
-              ) : (
-                redSentences.map((item, index) => {
-                  const isSelected = selectedId === item.id;
-                  return (
-                    <div
-                      className={cn(
-                        "cursor-pointer rounded-2xl border p-4 transition",
-                        isSelected
-                          ? "border-[#A33F31] bg-[#FFF2EF] shadow-sm"
-                          : "border-[#F1C8C1] bg-[#FFF8F6] hover:border-[#DE9F94]",
-                      )}
-                      id={`card-${item.id}`}
-                      key={item.id}
-                      onClick={() => selectAnnotation(item.id, "mark")}
-                    >
-                      <div className="flex items-center justify-between gap-3">
-                        <Badge className="bg-[#FCE7E2] text-[#8F3125]">
-                          红 {index + 1}
-                        </Badge>
-                        <Badge variant="outline">{item.category}</Badge>
-                      </div>
-                      <p className="mt-4 text-xs text-[#8A938B]">原句</p>
-                      <p className="mt-2 text-sm leading-6 text-[#102014]">
-                        {item.original}
-                      </p>
-                      <p className="mt-4 text-xs text-[#8A938B]">AI 修正</p>
-                      <p className="mt-2 text-sm leading-6 font-medium text-[#102014]">
-                        {item.aiAnswer}
-                      </p>
-                      <p className="mt-3 text-sm leading-6 text-[#5F6B61]">
-                        <span className="font-medium text-[#A33F31]">
-                          {item.issue}：
-                        </span>
-                        {item.explanation}
-                      </p>
-                    </div>
-                  );
-                })
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Highlighter className="text-[#8A5A00]" size={20} />
-                标黄句：提分改写实验室（AI 改进）
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {yellowSentences.length === 0 ? (
-                <p className="text-sm text-[#5F6B61]">
-                  本篇暂未生成标黄改写建议。
-                </p>
-              ) : (
-                yellowSentences.map((item, index) => {
-                  const isSelected = selectedId === item.id;
-                  return (
-                    <div
-                      className={cn(
-                        "cursor-pointer rounded-2xl border p-4 transition",
-                        isSelected
-                          ? "border-[#8A5A00] bg-[#FFF8DC] shadow-sm"
-                          : "border-[#E8D69A] bg-[#FFFDF4] hover:border-[#D4BA64]",
-                      )}
-                      id={`card-${item.id}`}
-                      key={item.id}
-                      onClick={() => selectAnnotation(item.id, "mark")}
-                    >
-                      <div className="flex items-center justify-between gap-3">
-                        <Badge className="bg-[#FFF3BF] text-[#6F4A00]">
-                          黄 {index + 1}
-                        </Badge>
-                        <Badge variant="outline">{item.category}</Badge>
-                      </div>
-                      <div className="mt-4 grid gap-4 md:grid-cols-[1fr_28px_1fr]">
-                        <div>
-                          <p className="text-xs text-[#8A938B]">修改前</p>
-                          <p className="mt-2 text-sm leading-6">{item.original}</p>
-                        </div>
-                        <ArrowRight className="hidden self-center text-[#2F6B45] md:block" />
-                        <div>
-                          <p className="text-xs text-[#8A938B]">AI 改进</p>
-                          <p className="mt-2 text-sm leading-6 font-medium">
-                            {item.aiImprovement}
-                          </p>
-                        </div>
-                      </div>
-                      <p className="mt-4 text-sm leading-6 text-[#5F6B61]">
-                        <span className="font-medium text-[#6F4A00]">
-                          {item.issue}：
-                        </span>
-                        {item.whyItWorks}
-                      </p>
-                      <p className="mt-3 rounded-xl bg-[#FAFBF7] p-3 text-sm leading-6 text-[#5F6B61]">
-                        <span className="font-medium text-[#123D24]">
-                          练习提示：
-                        </span>
-                        {item.practiceTip}
-                      </p>
-                    </div>
-                  );
-                })
-              )}
-            </CardContent>
-          </Card>
+    <div className="space-y-5">
+      {/* 顶部极简控制条 */}
+      <div className="flex flex-col gap-3 rounded-2xl border border-[#E9EEE8] bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            className={cn(
+              "rounded-full px-4 py-1.5 text-sm font-medium transition",
+              activeTab === "annotations"
+                ? "bg-[#123D24] text-white"
+                : "text-[#5F6B61] hover:bg-[#E8F1E7] hover:text-[#123D24]",
+            )}
+            onClick={() => setActiveTab("annotations")}
+            type="button"
+          >
+            逐句批注（{allItems.length}）
+          </button>
+          <button
+            className={cn(
+              "rounded-full px-4 py-1.5 text-sm font-medium transition",
+              activeTab === "criteria"
+                ? "bg-[#123D24] text-white"
+                : "text-[#5F6B61] hover:bg-[#E8F1E7] hover:text-[#123D24]",
+            )}
+            onClick={() => setActiveTab("criteria")}
+            type="button"
+          >
+            四维具体建议（{criteriaAdvice.length}）
+          </button>
         </div>
-      </section>
 
-      <section className="mt-5 grid gap-5 xl:grid-cols-[1.25fr_0.75fr]">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Lightbulb className="text-[#123D24]" size={20} />
-              四维分析后的具体评价和建议
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-4 md:grid-cols-2">
-            {criteriaAdvice.map((item, index) => (
-              <div
-                className="rounded-2xl border border-[#E9EEE8] bg-white p-4"
-                key={`${item.english}-${index}`}
-              >
+        {activeTab === "annotations" ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              className={cn(
+                "rounded-full px-3 py-1 text-xs font-medium transition",
+                filterType === "all"
+                  ? "bg-[#E8F1E7] text-[#123D24]"
+                  : "text-[#5F6B61] hover:bg-[#FAFBF7]",
+              )}
+              onClick={() => handleFilterChange("all")}
+              type="button"
+            >
+              全部 {allItems.length}
+            </button>
+            <button
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium transition",
+                filterType === "red"
+                  ? "bg-[#FCE7E2] text-[#8F3125]"
+                  : "text-[#8F3125]/80 hover:bg-[#FFF4F2]",
+              )}
+              onClick={() => handleFilterChange("red")}
+              type="button"
+            >
+              <span className="h-2 w-2 rounded-full bg-[#A33F31]" />
+              标红 {redSentences.length}
+            </button>
+            <button
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium transition",
+                filterType === "yellow"
+                  ? "bg-[#FFF3BF] text-[#6F4A00]"
+                  : "text-[#8A5A00]/80 hover:bg-[#FFF9E8]",
+              )}
+              onClick={() => handleFilterChange("yellow")}
+              type="button"
+            >
+              <span className="h-2 w-2 rounded-full bg-[#B77900]" />
+              标黄 {yellowSentences.length}
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      {activeTab === "criteria" ? (
+        <div className="grid gap-4 md:grid-cols-2">
+          {criteriaAdvice.map((item, index) => (
+            <Card
+              className="border-[#E9EEE8] bg-white"
+              key={`${item.english}-${index}`}
+            >
+              <CardContent className="space-y-3 p-5">
                 <div className="flex items-center justify-between gap-3">
-                  <p className="font-semibold">{item.category}</p>
+                  <p className="flex items-center gap-2 font-semibold text-[#102014]">
+                    <Lightbulb className="text-[#2F6B45]" size={16} />
+                    {item.category}
+                  </p>
                   <Badge variant="outline">{item.english}</Badge>
                 </div>
-                <p className="mt-3 text-sm leading-6 text-[#5F6B61]">
+                <p className="text-sm leading-6 text-[#5F6B61]">
                   {item.evaluation}
                 </p>
-                <p className="mt-3 rounded-xl bg-[#FAFBF7] p-3 text-sm leading-6 text-[#102014]">
+                <p className="rounded-xl bg-[#FAFBF7] p-3 text-sm leading-6 text-[#102014]">
                   Evidence: {item.evidence}
                 </p>
-                <p className="mt-3 text-sm leading-6 text-[#5F6B61]">
+                <p className="text-sm leading-6 text-[#5F6B61]">
                   <span className="font-medium text-[#123D24]">下一步：</span>
                   {item.nextStep}
                 </p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      ) : (
+        <section className="grid gap-5 xl:grid-cols-[1.55fr_1fr]">
+          {/* 左侧：沉浸式原文高亮画布 */}
+          <Card className="border-[#E9EEE8] bg-white">
+            <CardHeader className="pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle className="text-base">原始作文</CardTitle>
+                <span className="text-xs text-[#8A938B]">
+                  仅显示高亮标注 · 点击任意句子查看 AI 建议
+                </span>
               </div>
-            ))}
-          </CardContent>
-        </Card>
+            </CardHeader>
+            <CardContent>
+              <div className="rounded-[20px] border border-[#E9EEE8] bg-[#FAFBF7] p-6 sm:p-7">
+                {originalEssay.map((paragraph, pIndex) => {
+                  const segments = buildHighlightedSegments(paragraph, annotations);
 
-        <Card className="bg-[#E8F1E7]">
-          <CardHeader>
-            <CardTitle className="text-[#123D24]">
-              {isGuestTrial ? "免费注册并保存这份报告" : "完成本次提分闭环"}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <p className="text-sm leading-6 text-[#5F6B61]">
-              {isGuestTrial
-                ? "当前报告仅暂存在本机浏览器。免费注册或登录后将自动导入你的作文档案，并解锁 AI 互动改句训练、v2 复写提分对比与长期成长看板。"
-                : "看完红黄句与四维证据后，建议立刻回到教练报告写下 2 句反思并完成专项训练任务——这些记录会被注入下一篇作文的 AI 私人教练记忆中。"}
-            </p>
-            {isGuestTrial ? (
-              <div className="flex flex-col gap-3">
-                <Link href="/auth/signup?next=/trial/claim">
-                  <Button className="w-full">免费注册并保存报告</Button>
-                </Link>
-                <Link href="/auth/login?next=/trial/claim">
-                  <Button className="w-full" variant="outline">
-                    已有账号，登录保存
-                  </Button>
-                </Link>
+                  return (
+                    <p
+                      className="mb-5 text-[15px] leading-9 text-[#102014] last:mb-0"
+                      key={`paragraph-${pIndex}`}
+                    >
+                      {segments.map((segment) => {
+                        if (!segment.annotation) {
+                          return <span key={segment.key}>{segment.text}</span>;
+                        }
+
+                        const annId = segment.annotation.id;
+                        const isSelected = selectedId === annId;
+                        const isRed = segment.annotation.type === "red";
+                        const orderNum = (itemIndexMap.get(annId) ?? 0) + 1;
+
+                        return (
+                          <mark
+                            aria-pressed={isSelected}
+                            className={cn(
+                              "cursor-pointer rounded-md px-1 py-0.5 transition-all",
+                              isRed
+                                ? "bg-[#FCE7E2]/90 text-[#8F3125] hover:bg-[#F9CEC4]"
+                                : "bg-[#FFF3BF]/95 text-[#6F4A00] hover:bg-[#FDE78C]",
+                              isSelected &&
+                                (isRed
+                                  ? "bg-[#F9CEC4] ring-2 ring-[#A33F31] ring-offset-1"
+                                  : "bg-[#FDE78C] ring-2 ring-[#8A5A00] ring-offset-1"),
+                            )}
+                            id={`mark-${annId}`}
+                            key={segment.key}
+                            onClick={() =>
+                              setSelectedId((prev) => (prev === annId ? null : annId))
+                            }
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter" || event.key === " ") {
+                                event.preventDefault();
+                                setSelectedId((prev) => (prev === annId ? null : annId));
+                              }
+                            }}
+                            role="button"
+                            tabIndex={0}
+                          >
+                            <span
+                              className={cn(
+                                "mr-1 inline-flex h-4 min-w-4 -translate-y-0.5 items-center justify-center rounded-full px-1 text-[10px] font-semibold leading-none text-white",
+                                isRed ? "bg-[#A33F31]" : "bg-[#A36B00]",
+                              )}
+                            >
+                              {orderNum}
+                            </span>
+                            {segment.text}
+                          </mark>
+                        );
+                      })}
+                    </p>
+                  );
+                })}
               </div>
+            </CardContent>
+          </Card>
+
+          {/* 右侧：单点聚焦 AI 建议检视器（绝不平铺长列表） */}
+          <aside className="xl:sticky xl:top-6 xl:self-start">
+            {selectedItem ? (
+              <Card
+                className={cn(
+                  "shadow-sm transition-all",
+                  selectedItem.type === "red"
+                    ? "border-[#E9B5AC] bg-[#FFFDFC]"
+                    : "border-[#E6D084] bg-[#FFFEF8]",
+                )}
+              >
+                <CardHeader className="pb-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge
+                        className={
+                          selectedItem.type === "red"
+                            ? "bg-[#FCE7E2] text-[#8F3125]"
+                            : "bg-[#FFF3BF] text-[#6F4A00]"
+                        }
+                      >
+                        {selectedItem.type === "red" ? (
+                          <AlertTriangle className="mr-1 inline" size={12} />
+                        ) : (
+                          <Highlighter className="mr-1 inline" size={12} />
+                        )}
+                        {selectedItem.type === "red" ? "标红修正" : "标黄升级"} ·{" "}
+                        {selectedIndex + 1} / {filteredItems.length}
+                      </Badge>
+                      <Badge variant="outline">{selectedItem.data.category}</Badge>
+                    </div>
+                    <button
+                      aria-label="关闭当前建议"
+                      className="rounded-full p-1 text-[#8A938B] transition hover:bg-[#E9EEE8] hover:text-[#102014]"
+                      onClick={() => setSelectedId(null)}
+                      type="button"
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+                </CardHeader>
+
+                <CardContent className="space-y-4">
+                  <div className="rounded-xl border border-[#E9EEE8] bg-[#FAFBF7] p-3.5">
+                    <p className="text-xs font-medium text-[#8A938B]">原句</p>
+                    <p className="mt-1.5 text-sm leading-6 text-[#5F6B61]">
+                      {selectedItem.data.original}
+                    </p>
+                  </div>
+
+                  <div
+                    className={cn(
+                      "rounded-xl border p-3.5",
+                      selectedItem.type === "red"
+                        ? "border-[#F1C8C1] bg-[#FFF4F2]"
+                        : "border-[#E8D69A] bg-[#FFF9E8]",
+                    )}
+                  >
+                    <p
+                      className={cn(
+                        "text-xs font-semibold",
+                        selectedItem.type === "red"
+                          ? "text-[#A33F31]"
+                          : "text-[#8A5A00]",
+                      )}
+                    >
+                      {selectedItem.type === "red" ? "AI 修正建议" : "AI 提分改写"}
+                    </p>
+                    <p className="mt-1.5 text-sm leading-6 font-semibold text-[#102014]">
+                      {selectedItem.type === "red"
+                        ? selectedItem.data.aiAnswer
+                        : selectedItem.data.aiImprovement}
+                    </p>
+                  </div>
+
+                  <p className="text-sm leading-6 text-[#5F6B61]">
+                    <span
+                      className={cn(
+                        "font-semibold",
+                        selectedItem.type === "red"
+                          ? "text-[#A33F31]"
+                          : "text-[#6F4A00]",
+                      )}
+                    >
+                      {selectedItem.data.issue}：
+                    </span>
+                    {selectedItem.type === "red"
+                      ? selectedItem.data.explanation
+                      : selectedItem.data.whyItWorks}
+                  </p>
+
+                  {selectedItem.type === "yellow" && selectedItem.data.practiceTip ? (
+                    <p className="rounded-xl bg-[#F3F8F2] px-3.5 py-2.5 text-xs leading-5 text-[#123D24]">
+                      <span className="font-semibold">练习提示：</span>
+                      {selectedItem.data.practiceTip}
+                    </p>
+                  ) : null}
+
+                  <div className="flex items-center justify-between gap-2 border-t border-[#E9EEE8] pt-3">
+                    <Button
+                      disabled={filteredItems.length <= 1}
+                      onClick={() => stepSelection(-1)}
+                      size="sm"
+                      type="button"
+                      variant="outline"
+                    >
+                      <ArrowLeft size={14} />
+                      上一处
+                    </Button>
+                    <span className="text-xs text-[#8A938B]">支持 ← / → / Esc</span>
+                    <Button
+                      disabled={filteredItems.length <= 1}
+                      onClick={() => stepSelection(1)}
+                      size="sm"
+                      type="button"
+                      variant="outline"
+                    >
+                      下一处
+                      <ArrowRight size={14} />
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
             ) : (
-              <div className="flex flex-col gap-3">
-                <Link href={`/report/${reportId}#reflection-section`}>
-                  <Button className="w-full">返回报告填写反思</Button>
-                </Link>
-                <Link href={`/report/${reportId}#training-plan`}>
-                  <Button className="w-full" variant="outline">
-                    前往专项训练计划
-                  </Button>
-                </Link>
-              </div>
+              <Card className="border-dashed border-[#CFE0CC] bg-[#FAFBF7]">
+                <CardContent className="space-y-4 p-7 text-center">
+                  <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-[#E8F1E7] text-[#2F6B45]">
+                    <MousePointerClick size={20} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <p className="text-sm font-semibold text-[#123D24]">
+                      点击左侧任意标红或标黄句子
+                    </p>
+                    <p className="text-xs leading-6 text-[#5F6B61]">
+                      为了保持版面清爽，AI 建议仅在选中对应标注句后在此展开，共{" "}
+                      <strong className="text-[#A33F31]">{redSentences.length}</strong>{" "}
+                      处修正、{" "}
+                      <strong className="text-[#8A5A00]">{yellowSentences.length}</strong>{" "}
+                      处升级。
+                    </p>
+                  </div>
+                  {filteredItems.length > 0 ? (
+                    <Button
+                      className="w-full"
+                      onClick={() => stepSelection(1)}
+                      size="sm"
+                      type="button"
+                    >
+                      从第 1 处开始查看
+                      <ArrowRight size={14} />
+                    </Button>
+                  ) : (
+                    <p className="text-xs text-[#8A938B]">当前筛选下暂无标注项。</p>
+                  )}
+
+                  {isGuestTrial ? (
+                    <div className="border-t border-[#E9EEE8] pt-4 text-left">
+                      <p className="text-xs leading-5 text-[#5F6B61]">
+                        满意本次逐句诊断？免费注册即可永久保存报告并解锁互动改句与 v2 复写。
+                      </p>
+                      <div className="mt-3 flex flex-col gap-2">
+                        <Link href="/auth/signup?next=/trial/claim">
+                          <Button className="w-full" size="sm" variant="soft">
+                            免费注册并保存报告
+                          </Button>
+                        </Link>
+                      </div>
+                    </div>
+                  ) : null}
+                </CardContent>
+              </Card>
             )}
-          </CardContent>
-        </Card>
-      </section>
-    </>
+          </aside>
+        </section>
+      )}
+    </div>
   );
 }

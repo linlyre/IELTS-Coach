@@ -6,6 +6,8 @@ import {
   ArrowRight,
   CalendarDays,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Pause,
   Play,
@@ -15,7 +17,6 @@ import {
 } from "lucide-react";
 
 import { WRITE_DRAFT_STORAGE_KEY } from "@/components/clear-write-draft";
-import { IconPill } from "@/components/icon-pill";
 import { PageHeading } from "@/components/page-heading";
 import { PromptBankSection } from "@/components/prompt-bank-section";
 import { StatusMessage } from "@/components/status-message";
@@ -26,8 +27,8 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { sampleEssay, writingTips } from "@/lib/mock-data";
-import { TASK2_PROMPT_BANK, type PromptBankItem } from "@/lib/prompt-bank";
 import { TARGET_BAND_OPTIONS } from "@/lib/profile-options";
+import { TASK2_PROMPT_BANK, type PromptBankItem } from "@/lib/prompt-bank";
 import {
   countEnglishWords,
   MAX_ESSAY_WORDS,
@@ -116,6 +117,8 @@ export function WritePracticeForm({
     initialStatusType ?? "error",
   );
   const [activeStrategyTip, setActiveStrategyTip] = useState<string | null>(null);
+  const [tipsExpanded, setTipsExpanded] = useState(false);
+  const [issuesExpanded, setIssuesExpanded] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [hasRestoredDraft, setHasRestoredDraft] = useState(isRevisionMode);
   const [idempotencyKey, setIdempotencyKey] = useState(generateIdempotencyKey);
@@ -139,18 +142,18 @@ export function WritePracticeForm({
 
     if (wordCount < MIN_ESSAY_WORDS) {
       return {
-        label: `还差 ${MIN_ESSAY_WORDS - wordCount} 词可提交`,
+        label: `还差 ${MIN_ESSAY_WORDS - wordCount} 词`,
         variant: "danger" as const,
       };
     }
 
     if (wordCount < RECOMMENDED_ESSAY_WORDS) {
-      return { label: "已达最低 · 建议继续展开", variant: "warning" as const };
+      return { label: "已达最低", variant: "warning" as const };
     }
 
     if (wordCount > MAX_ESSAY_WORDS) {
       return {
-        label: `超出上限 ${wordCount - MAX_ESSAY_WORDS} 词`,
+        label: `超限 ${wordCount - MAX_ESSAY_WORDS} 词`,
         variant: "danger" as const,
       };
     }
@@ -279,7 +282,7 @@ export function WritePracticeForm({
     setActiveStrategyTip(item.strategyTip);
     refreshIdempotencyKey();
     setStatusType("success");
-    setStatusMessage(`已填入「${item.questionTypeLabel} · ${item.title}」，可参考审题要点开始写作。`);
+    setStatusMessage(`已填入「${item.questionTypeLabel} · ${item.title}」`);
     formTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
@@ -304,7 +307,7 @@ export function WritePracticeForm({
 
     setIsTimerRunning(false);
     setStatusType("success");
-    setStatusMessage("已收到作文，正在创建异步诊断报告并跳转进度页...");
+    setStatusMessage("已收到作文，正在创建异步诊断报告...");
     isSubmittingRef.current = true;
     setIsSubmitting(true);
   }
@@ -320,53 +323,56 @@ export function WritePracticeForm({
       <PageHeading
         description={
           isRevisionMode
-            ? "基于上一版教练反馈针对性修改，提交后将自动生成 v1 → v2 提分对比报告。"
-            : "提交一篇 IELTS Writing Task 2，获得教练式反馈与个性化复训建议。"
+            ? "基于上一版反馈修改，提交后自动生成 v1 → v2 提分对比报告。"
+            : "专注完成一篇 IELTS Writing Task 2，获取四维诊断与逐句红黄标注。"
         }
         title={isRevisionMode ? "复写修改（v2 提分验证）" : "开始一次写作训练"}
       />
 
       {revisionContext ? (
-        <Card className="mb-6 border-[#CFE0CC] bg-[#F3F8F2]">
-          <CardContent className="space-y-4 p-5">
+        <Card className="mb-5 border-[#CFE0CC] bg-[#F3F8F2]">
+          <CardContent className="space-y-3 p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <Badge>v2 复写模式</Badge>
+                <Badge>v2 复写</Badge>
                 <span className="text-sm font-semibold text-[#123D24]">
-                  v1 复写提分清单
                   {revisionContext.parentBand !== null
-                    ? `（上一版诊断分 ${revisionContext.parentBand.toFixed(1)}）`
-                    : ""}
+                    ? `上一版诊断分 ${revisionContext.parentBand.toFixed(1)}`
+                    : "v1 提分清单"}
+                  {revisionContext.biggestGap ? ` · 短板：${revisionContext.biggestGap}` : ""}
                 </span>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 text-xs">
+                {revisionContext.issues.length > 0 ? (
+                  <button
+                    className="font-medium text-[#2F6B45] hover:underline"
+                    onClick={() => setIssuesExpanded((prev) => !prev)}
+                    type="button"
+                  >
+                    {issuesExpanded ? "收起问题句" : `展开 ${revisionContext.issues.length} 处问题句`}
+                  </button>
+                ) : null}
                 {revisionContext.parentReportId ? (
                   <Link
-                    className="text-xs font-medium text-[#2F6B45] hover:underline"
+                    className="text-[#5F6B61] hover:underline"
                     href={`/report/${revisionContext.parentReportId}`}
                   >
-                    查看 v1 原报告 →
+                    原报告 →
                   </Link>
                 ) : null}
-                <Link
-                  className="text-xs text-[#5F6B61] hover:underline"
-                  href="/write"
-                >
-                  改为写新题目
+                <Link className="text-[#5F6B61] hover:underline" href="/write">
+                  写新题目
                 </Link>
               </div>
             </div>
             {revisionContext.priorityFix ? (
-              <p className="flex items-start gap-2 text-sm leading-6 text-[#102014]">
-                <Sparkles className="mt-1 shrink-0 text-[#2F6B45]" size={16} />
-                <span>
-                  <span className="font-semibold">本轮优先攻克（{revisionContext.biggestGap ?? "综合"}）：</span>
-                  {revisionContext.priorityFix}
-                </span>
+              <p className="flex items-start gap-2 text-xs leading-5 text-[#102014]">
+                <Sparkles className="mt-0.5 shrink-0 text-[#2F6B45]" size={14} />
+                {revisionContext.priorityFix}
               </p>
             ) : null}
-            {revisionContext.issues.length > 0 ? (
-              <div className="grid gap-2 md:grid-cols-2">
+            {issuesExpanded && revisionContext.issues.length > 0 ? (
+              <div className="grid gap-2 pt-1 md:grid-cols-2">
                 {revisionContext.issues.map((item, idx) => (
                   <div
                     className={
@@ -394,19 +400,19 @@ export function WritePracticeForm({
         </Card>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+      <div className="grid gap-6 lg:grid-cols-[1fr_290px]">
         <Card>
-          <CardHeader>
+          <CardHeader className="pb-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <CardTitle>
-                {isRevisionMode ? "Task 2 修订提交（v2）" : "Task 2 作文提交"}
+                {isRevisionMode ? "Task 2 修订稿（v2）" : "Task 2 写作画布"}
               </CardTitle>
-              <div className="flex items-center gap-2 rounded-full border border-[#DDE5DC] bg-[#FAFBF7] px-3 py-1.5 text-sm">
+              <div className="flex items-center gap-2 rounded-full border border-[#DDE5DC] bg-[#FAFBF7] px-3 py-1 text-xs">
                 <Clock
                   className={
                     remainingSeconds <= 300 ? "text-[#A33F31]" : "text-[#2F6B45]"
                   }
-                  size={15}
+                  size={14}
                 />
                 <span
                   className={
@@ -419,28 +425,28 @@ export function WritePracticeForm({
                 </span>
                 <button
                   aria-label={isTimerRunning ? "暂停计时" : "开始 40 分钟计时"}
-                  className="rounded-full p-1 text-[#2F6B45] transition hover:bg-[#E8F1E7]"
+                  className="rounded-full p-0.5 text-[#2F6B45] transition hover:bg-[#E8F1E7]"
                   onClick={() => setIsTimerRunning((prev) => !prev)}
                   type="button"
                 >
-                  {isTimerRunning ? <Pause size={14} /> : <Play size={14} />}
+                  {isTimerRunning ? <Pause size={13} /> : <Play size={13} />}
                 </button>
                 <button
                   aria-label="重置计时器"
-                  className="rounded-full p-1 text-[#5F6B61] transition hover:bg-[#E8F1E7]"
+                  className="rounded-full p-0.5 text-[#5F6B61] transition hover:bg-[#E8F1E7]"
                   onClick={() => {
                     setIsTimerRunning(false);
                     setRemainingSeconds(EXAM_TIMER_SECONDS);
                   }}
                   type="button"
                 >
-                  <RotateCcw size={14} />
+                  <RotateCcw size={13} />
                 </button>
               </div>
             </div>
           </CardHeader>
           <CardContent>
-            <form action={submitAction} className="space-y-5" onSubmit={submitEssay}>
+            <form action={submitAction} className="space-y-4" onSubmit={submitEssay}>
               <input name="idempotencyKey" type="hidden" value={idempotencyKey} />
               {revisionContext ? (
                 <input
@@ -449,25 +455,46 @@ export function WritePracticeForm({
                   value={revisionContext.parentEssayId}
                 />
               ) : null}
-              <label className="space-y-2 text-sm font-medium text-[#102014]">
-                题目类型
-                <Input
-                  list="topic-type-options"
-                  name="topicType"
-                  onChange={(event) => {
-                    setTopicType(event.target.value);
-                    refreshIdempotencyKey();
-                  }}
-                  placeholder="例如：教育 / 科技"
-                  value={topicType}
-                />
-                <datalist id="topic-type-options">
-                  {topicTypeOptions.map((option) => (
-                    <option key={option} value={option} />
-                  ))}
-                </datalist>
-              </label>
-              <label className="space-y-2 text-sm font-medium text-[#102014]">
+
+              <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
+                <label className="space-y-1.5 text-sm font-medium text-[#102014]">
+                  话题分类
+                  <Input
+                    list="topic-type-options"
+                    name="topicType"
+                    onChange={(event) => {
+                      setTopicType(event.target.value);
+                      refreshIdempotencyKey();
+                    }}
+                    placeholder="例如：教育 / 科技"
+                    value={topicType}
+                  />
+                  <datalist id="topic-type-options">
+                    {topicTypeOptions.map((option) => (
+                      <option key={option} value={option} />
+                    ))}
+                  </datalist>
+                </label>
+                <label className="space-y-1.5 text-sm font-medium text-[#102014]">
+                  目标分数
+                  <Select
+                    name="targetBand"
+                    onChange={(event) => {
+                      setSelectedTargetBand(event.target.value);
+                      refreshIdempotencyKey();
+                    }}
+                    value={selectedTargetBand}
+                  >
+                    {TARGET_BAND_OPTIONS.map((band) => (
+                      <option key={band} value={band.toFixed(1)}>
+                        {band.toFixed(1)}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+              </div>
+
+              <label className="block space-y-1.5 text-sm font-medium text-[#102014]">
                 题目内容
                 <Textarea
                   name="questionPrompt"
@@ -476,8 +503,8 @@ export function WritePracticeForm({
                     setActiveStrategyTip(null);
                     refreshIdempotencyKey();
                   }}
-                  placeholder="在此粘贴或从下方精选题目点击一键填入..."
-                  rows={4}
+                  placeholder="粘贴 Task 2 题目，或从下方精选真题库一键填入..."
+                  rows={3}
                   value={promptText}
                 />
                 {activeStrategyTip ? (
@@ -486,26 +513,27 @@ export function WritePracticeForm({
                   </p>
                 ) : null}
               </label>
-              <label className="space-y-2 text-sm font-medium text-[#102014]">
+
+              <label className="block space-y-1.5 text-sm font-medium text-[#102014]">
                 <span className="flex flex-wrap items-center justify-between gap-2">
-                  <span>{isRevisionMode ? "修改后的作文（v2）" : "你的作文"}</span>
+                  <span>{isRevisionMode ? "修改后的正文（v2）" : "英文作文正文"}</span>
                   <span className="flex items-center gap-2 text-xs font-normal text-[#5F6B61]">
                     <strong className="text-[#123D24]">{wordCount}</strong> /{" "}
-                    {RECOMMENDED_ESSAY_WORDS} 推荐词数
+                    {RECOMMENDED_ESSAY_WORDS} 词
                     <Badge variant={wordCountStatus.variant}>
                       {wordCountStatus.label}
                     </Badge>
                   </span>
                 </span>
                 <Textarea
-                  className="min-h-48"
+                  className="min-h-64 leading-7"
                   name="essayText"
                   onChange={(event) => {
                     setEssayText(event.target.value);
                     refreshIdempotencyKey();
                   }}
                   placeholder="Start writing your essay here..."
-                  rows={8}
+                  rows={10}
                   value={essayText}
                 />
                 <div className="h-1.5 overflow-hidden rounded-full bg-[#E9EEE8]">
@@ -521,122 +549,102 @@ export function WritePracticeForm({
                   />
                 </div>
               </label>
-              <label className="space-y-2 text-sm font-medium text-[#102014]">
-                目标分数
-                <Select
-                  name="targetBand"
-                  onChange={(event) => {
-                    setSelectedTargetBand(event.target.value);
-                    refreshIdempotencyKey();
-                  }}
-                  value={selectedTargetBand}
-                >
-                  {TARGET_BAND_OPTIONS.map((band) => (
-                    <option key={band} value={band.toFixed(1)}>
-                      {band.toFixed(1)}
-                    </option>
-                  ))}
-                </Select>
-              </label>
-              {!isRevisionMode ? (
-                <Button onClick={loadSampleEssay} type="button" variant="soft">
-                  填入示例作文
-                </Button>
-              ) : null}
-              <div className="rounded-2xl bg-[#FAFBF7] px-4 py-3 text-sm text-[#5F6B61]">
-                小贴士：Task 2 支持 {MIN_ESSAY_WORDS}-{MAX_ESSAY_WORDS} words，推荐 250+ words；建议写作时间 40 分钟，预留 5 分钟检查语法与主谓一致。
-              </div>
+
               <StatusMessage message={statusMessage} type={statusType} />
-              {!isRevisionMode && hasRestoredDraft ? (
-                <p className="text-xs text-[#8A938B]">
-                  草稿已自动保存在本机，报告生成成功后会自动清空。
-                </p>
-              ) : null}
-              <Button
-                className="w-full"
-                disabled={isSubmitting}
-                size="lg"
-                type="submit"
-              >
-                {isSubmitting
-                  ? "正在提交..."
-                  : isRevisionMode
-                    ? "提交 v2 并对比提分"
-                    : "交给教练分析"}
-                <ArrowRight size={18} />
-              </Button>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <div className="flex items-center gap-3">
+                  {!isRevisionMode ? (
+                    <Button
+                      onClick={loadSampleEssay}
+                      size="sm"
+                      type="button"
+                      variant="soft"
+                    >
+                      填入示例作文
+                    </Button>
+                  ) : null}
+                  {!isRevisionMode && hasRestoredDraft ? (
+                    <span className="text-xs text-[#8A938B]">草稿已自动暂存</span>
+                  ) : null}
+                </div>
+                <Button disabled={isSubmitting} size="lg" type="submit">
+                  {isSubmitting
+                    ? "正在提交..."
+                    : isRevisionMode
+                      ? "提交 v2 并对比提分"
+                      : "交给教练分析"}
+                  <ArrowRight size={17} />
+                </Button>
+              </div>
             </form>
           </CardContent>
         </Card>
 
-        <aside className="space-y-5">
-          <Card>
-            <CardHeader>
-              <CardTitle>写作建议</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {writingTips.map((tip) => (
-                <div className="flex items-start gap-3" key={tip}>
-                  <CheckCircle2 className="mt-0.5 text-[#2F6B45]" size={18} />
-                  <p className="text-sm leading-6 text-[#5F6B61]">{tip}</p>
+        {/* 精简单卡备考侧栏 */}
+        <aside className="xl:sticky xl:top-6 xl:self-start">
+          <Card className="border-[#E9EEE8] bg-white">
+            <CardContent className="space-y-5 p-5">
+              <div className="flex items-start gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E8F1E7] text-[#123D24]">
+                  <CalendarDays size={18} />
                 </div>
-              ))}
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="grid grid-cols-2 gap-4 p-6 text-center">
-              <div>
-                <p className="text-sm text-[#5F6B61]">最低</p>
-                <p className="mt-2 text-3xl font-semibold">{MIN_ESSAY_WORDS}</p>
-                <p className="text-sm text-[#5F6B61]">词</p>
-              </div>
-              <div className="border-l border-[#DDE5DC]">
-                <p className="text-sm text-[#5F6B61]">推荐</p>
-                <p className="mt-2 text-3xl font-semibold">
-                  {RECOMMENDED_ESSAY_WORDS}+
-                </p>
-                <p className="text-sm text-[#5F6B61]">词</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="flex items-start gap-4 p-6">
-              <IconPill>
-                <CalendarDays size={20} />
-              </IconPill>
-              <div>
-                <p className="font-semibold">考试倒计时</p>
-                {daysUntilExam !== null && examDate ? (
-                  <>
-                    <p className="mt-2 text-3xl font-semibold">{daysUntilExam} 天</p>
-                    <p className="mt-1 text-sm text-[#5F6B61]">
-                      目标考试日期：{examDate}
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <p className="mt-2 text-2xl font-semibold text-[#5F6B61]">
-                      未设置
-                    </p>
+                <div>
+                  <p className="text-xs font-medium text-[#8A938B]">考试倒计时</p>
+                  {daysUntilExam !== null && examDate ? (
+                    <>
+                      <p className="mt-0.5 text-2xl font-semibold text-[#123D24]">
+                        {daysUntilExam} 天
+                      </p>
+                      <p className="text-xs text-[#5F6B61]">{examDate}</p>
+                    </>
+                  ) : (
                     <Link
                       className="mt-1 inline-block text-sm font-medium text-[#2F6B45] hover:underline"
                       href="/settings"
                     >
-                      前往设置考试日期 →
+                      设置考试日期 →
                     </Link>
-                  </>
+                  )}
+                </div>
+              </div>
+
+              <div className="border-t border-[#E9EEE8] pt-4">
+                <button
+                  className="flex w-full items-center justify-between text-left text-sm font-semibold text-[#102014]"
+                  onClick={() => setTipsExpanded((prev) => !prev)}
+                  type="button"
+                >
+                  <span>Task 2 写作要点</span>
+                  {tipsExpanded ? (
+                    <ChevronUp className="text-[#8A938B]" size={16} />
+                  ) : (
+                    <ChevronDown className="text-[#8A938B]" size={16} />
+                  )}
+                </button>
+                {tipsExpanded ? (
+                  <div className="mt-3 space-y-2.5">
+                    {writingTips.map((tip) => (
+                      <div className="flex items-start gap-2" key={tip}>
+                        <CheckCircle2
+                          className="mt-0.5 shrink-0 text-[#2F6B45]"
+                          size={14}
+                        />
+                        <p className="text-xs leading-5 text-[#5F6B61]">{tip}</p>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="mt-1.5 text-xs text-[#8A938B]">
+                    最低 {MIN_ESSAY_WORDS} 词 · 推荐 {RECOMMENDED_ESSAY_WORDS}+ 词 · 建议 40 分钟
+                  </p>
                 )}
               </div>
-            </CardContent>
-          </Card>
-          <Card className="bg-[#E8F1E7]">
-            <CardContent className="flex items-start gap-4 p-6">
-              <IconPill>
-                <ShieldCheck size={20} />
-              </IconPill>
-              <p className="text-sm leading-6 text-[#5F6B61]">
-                教练指导，非官方分数。反馈用于帮助你提升写作能力，不等同于 IELTS 成绩或评分。
-              </p>
+
+              <div className="flex items-start gap-2 rounded-xl bg-[#F3F8F2] p-3 text-xs leading-5 text-[#5F6B61]">
+                <ShieldCheck className="mt-0.5 shrink-0 text-[#2F6B45]" size={15} />
+                非官方诊断，仅用于写作训练与长期复盘。
+              </div>
             </CardContent>
           </Card>
         </aside>

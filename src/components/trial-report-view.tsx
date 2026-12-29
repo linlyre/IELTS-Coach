@@ -8,7 +8,6 @@ import {
   Brain,
   CheckCircle2,
   Highlighter,
-  Lightbulb,
   Lock,
   Sparkles,
 } from "lucide-react";
@@ -19,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TRIAL_STORAGE_KEY, type TrialReportPayload } from "@/lib/trial-types";
+import { cn } from "@/lib/utils";
 
 export function TrialReportView() {
   const [data, setData] = useState<TrialReportPayload | null>(null);
@@ -140,58 +140,61 @@ export function TrialReportView() {
 
   return (
     <div className="space-y-5">
-      <Card className="border-[#2F6B45] bg-[#17351F] text-white">
-        <CardContent className="flex flex-col gap-4 p-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="space-y-1.5">
-            <p className="inline-flex items-center gap-2 text-sm font-semibold text-[#CBE6C7]">
-              <Sparkles size={16} />
-              免费诊断完成 · 仅暂存在当前浏览器
-            </p>
-            <p className="text-sm leading-6 text-white/90">
-              免费注册或登录后，这份报告将自动永久导入你的作文档案，并立即解锁 <strong>AI 互动改句训练</strong>、<strong>v2 复写提分对比</strong> 与 <strong>长期成长看板</strong>。
-            </p>
-          </div>
-          <div className="flex shrink-0 flex-wrap gap-3">
-            <Link href="/auth/signup?next=/trial/claim">
-              <Button className="bg-white text-[#123D24] hover:bg-[#E8F1E7]">
-                免费注册并保存报告
-                <ArrowRight size={16} />
-              </Button>
-            </Link>
-            <Link href="/auth/login?next=/trial/claim">
-              <Button
-                className="border-white/30 bg-transparent text-white hover:bg-white/10"
-                variant="outline"
-              >
-                登录并保存
-              </Button>
-            </Link>
-          </div>
-        </CardContent>
-      </Card>
+      {/* 精简转化引导横幅 */}
+      <div className="flex flex-col gap-3 rounded-2xl bg-[#17351F] px-5 py-4 text-white lg:flex-row lg:items-center lg:justify-between">
+        <p className="inline-flex items-center gap-2 text-sm text-white/90">
+          <Sparkles className="shrink-0 text-[#CBE6C7]" size={16} />
+          免费报告仅暂存本机，注册或登录即可永久保存并解锁互动改句、v2 复写与错题本。
+        </p>
+        <div className="flex shrink-0 flex-wrap gap-2">
+          <Link href="/auth/signup?next=/trial/claim">
+            <Button className="bg-white text-[#123D24] hover:bg-[#E8F1E7]" size="sm">
+              免费注册保存
+              <ArrowRight size={14} />
+            </Button>
+          </Link>
+          <Link href="/auth/login?next=/trial/claim">
+            <Button
+              className="border-white/30 bg-transparent text-white hover:bg-white/10"
+              size="sm"
+              variant="outline"
+            >
+              登录保存
+            </Button>
+          </Link>
+        </div>
+      </div>
 
       <PageHeading
         action={
           <div className="flex gap-2">
-            <Button
+            <button
+              className={cn(
+                "rounded-full px-4 py-1.5 text-sm font-medium transition",
+                activeTab === "overview"
+                  ? "bg-[#123D24] text-white"
+                  : "border border-[#DDE5DC] bg-white text-[#5F6B61] hover:text-[#123D24]",
+              )}
               onClick={() => setActiveTab("overview")}
-              size="sm"
               type="button"
-              variant={activeTab === "overview" ? "default" : "outline"}
             >
-              诊断报告总览
-            </Button>
-            <Button
+              诊断总览
+            </button>
+            <button
+              className={cn(
+                "rounded-full px-4 py-1.5 text-sm font-medium transition",
+                activeTab === "preview"
+                  ? "bg-[#123D24] text-white"
+                  : "border border-[#DDE5DC] bg-white text-[#5F6B61] hover:text-[#123D24]",
+              )}
               onClick={() => setActiveTab("preview")}
-              size="sm"
               type="button"
-              variant={activeTab === "preview" ? "default" : "outline"}
             >
-              逐句红黄标注预览
-            </Button>
+              逐句红黄标注
+            </button>
           </div>
         }
-        description={`Task 2 免费体验报告 · 字数：${data.wordCount} 词`}
+        description={`Task 2 免费体验报告 · ${data.wordCount} 词`}
         title="你的写作教练诊断报告"
       />
 
@@ -205,72 +208,61 @@ export function TrialReportView() {
           yellowSentences={yellowSentences}
         />
       ) : (
-        <>
-          <Card className="border-[#DDE5DC] bg-white">
-            <CardContent className="p-5">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[#2F6B45]">
-                Task 2 题目原文
-              </p>
-              <p className="mt-2 text-sm leading-7 text-[#102014]">{data.prompt}</p>
-            </CardContent>
-          </Card>
-
-          <section className="grid gap-5 lg:grid-cols-4">
-            <Card className="bg-[#2F6B45] text-white">
-              <CardHeader>
-                <CardTitle className="text-white">教练总结</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm leading-7 text-white/90">
+        <div className="space-y-4">
+          {/* 紧凑 Hero 诊断头 */}
+          <Card className="overflow-hidden border-[#DDE5DC]">
+            <div className="grid lg:grid-cols-[0.9fr_1.1fr]">
+              <div className="bg-[#1F4E30] p-6 text-white">
+                <p className="text-xs font-medium text-[#CBE6C7]">诊断分数（非官方）</p>
+                <div className="mt-1 flex items-baseline gap-3">
+                  <span className="text-5xl font-semibold">
+                    {report.diagnostic_band}
+                  </span>
+                  <span className="text-sm text-white/75">
+                    目标分 {report.target_band}
+                  </span>
+                </div>
+                <p className="mt-4 text-sm leading-7 text-white/90">
                   {report.coach_summary}
                 </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle>诊断分数（非官方）</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-5xl font-semibold text-[#123D24]">
-                  {report.diagnostic_band}
-                </p>
-                <p className="mt-2 text-sm text-[#5F6B61]">
-                  目标分 {report.target_band}
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle>最大短板</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-semibold text-[#102014]">
-                  {report.biggest_gap}
-                </p>
-                <Button
-                  className="mt-4"
-                  onClick={() => setActiveTab("preview")}
-                  size="sm"
-                  type="button"
-                  variant="outline"
-                >
-                  查看红黄标注
-                </Button>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle>优先改进项</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm leading-6 text-[#5F6B61]">
+              </div>
+              <div className="flex flex-col justify-between gap-4 bg-white p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs text-[#8A938B]">最大短板</p>
+                    <p className="mt-1 text-lg font-semibold text-[#102014]">
+                      {report.biggest_gap}
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    <Badge className="bg-[#FCE7E2] text-[#8F3125]">
+                      <AlertTriangle className="mr-1 inline" size={12} />
+                      标红 {redSentences.length}
+                    </Badge>
+                    <Badge className="bg-[#FFF3BF] text-[#6F4A00]">
+                      <Highlighter className="mr-1 inline" size={12} />
+                      标黄 {yellowSentences.length}
+                    </Badge>
+                  </div>
+                </div>
+                <div className="rounded-xl bg-[#FAFBF7] px-4 py-3 text-sm leading-6 text-[#5F6B61]">
+                  <span className="font-semibold text-[#123D24]">优先改进：</span>
                   {report.priority_fix}
-                </p>
-              </CardContent>
-            </Card>
-          </section>
+                </div>
+                <Button
+                  className="w-fit"
+                  onClick={() => setActiveTab("preview")}
+                  type="button"
+                >
+                  进入逐句红黄标注
+                  <ArrowRight size={15} />
+                </Button>
+              </div>
+            </div>
+          </Card>
 
-          <section className="grid gap-5 lg:grid-cols-4">
+          {/* 四维得分 */}
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             {criteria.map((item) => (
               <Card key={item.key}>
                 <CardContent className="p-5">
@@ -283,120 +275,60 @@ export function TrialReportView() {
                       {item.score}
                     </p>
                   </div>
-                  <div className="mt-4 h-2 rounded-full bg-[#E9EEE8]">
+                  <div className="mt-3 h-1.5 rounded-full bg-[#E9EEE8]">
                     <div
-                      className="h-2 rounded-full bg-[#2F6B45]"
+                      className="h-1.5 rounded-full bg-[#2F6B45]"
                       style={{ width: `${(item.score / 9) * 100}%` }}
                     />
                   </div>
-                  <p className="mt-4 text-sm leading-6 text-[#5F6B61]">
+                  <p className="mt-3 text-sm leading-6 text-[#5F6B61]">
                     {item.comment}
                   </p>
                 </CardContent>
               </Card>
             ))}
-          </section>
+          </div>
 
           <div className="flex flex-wrap gap-2">
             <Badge variant="outline">薄弱点标签</Badge>
             {report.weakness_tags.map((item, idx) => (
-              <Badge key={`${item.tag}-${idx}`}>{item.tag}</Badge>
+              <Badge key={`${item.tag}-${idx}`} variant="soft">
+                {item.tag}
+              </Badge>
             ))}
           </div>
 
-          <Card className="border-[#CFE0CC] bg-[#F3F8F2]">
-            <CardContent className="flex items-start gap-3 p-5 text-sm leading-6">
-              <Brain className="mt-0.5 shrink-0 text-[#2F6B45]" size={20} />
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="flex items-start gap-3 rounded-2xl border border-[#CFE0CC] bg-[#F3F8F2] p-5 text-sm leading-6">
+              <Brain className="mt-0.5 shrink-0 text-[#2F6B45]" size={18} />
               <div>
                 <p className="font-semibold text-[#123D24]">私人教练记忆预览</p>
                 <p className="text-[#5F6B61]">
-                  <span className="font-medium text-[#102014]">识别模式：</span>
-                  {report.coach_memory.weakness_pattern}
-                </p>
-                <p className="text-[#5F6B61]">
-                  <span className="font-medium text-[#102014]">后续策略：</span>
+                  {report.coach_memory.weakness_pattern} ·{" "}
                   {report.coach_memory.suggested_strategy}
                 </p>
               </div>
-            </CardContent>
-          </Card>
-
-          <section className="grid gap-5 xl:grid-cols-[1.05fr_0.95fr]">
-            <Card>
-              <CardHeader>
-                <CardTitle>提升预览摘要</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid gap-4 md:grid-cols-3">
-                  <div className="rounded-2xl border border-[#F1C8C1] bg-[#FFF4F2] p-4">
-                    <div className="flex items-center gap-2 text-[#A33F31]">
-                      <AlertTriangle size={18} />
-                      <p className="font-semibold">标红句</p>
-                    </div>
-                    <p className="mt-2 text-3xl font-semibold text-[#102014]">
-                      {redSentences.length}
-                    </p>
-                  </div>
-                  <div className="rounded-2xl border border-[#E8D69A] bg-[#FFF9E8] p-4">
-                    <div className="flex items-center gap-2 text-[#8A5A00]">
-                      <Highlighter size={18} />
-                      <p className="font-semibold">标黄句</p>
-                    </div>
-                    <p className="mt-2 text-3xl font-semibold text-[#102014]">
-                      {yellowSentences.length}
-                    </p>
-                  </div>
-                  <div className="rounded-2xl border border-[#DDE5DC] bg-[#FAFBF7] p-4">
-                    <div className="flex items-center gap-2 text-[#123D24]">
-                      <Lightbulb size={18} />
-                      <p className="font-semibold">四维建议</p>
-                    </div>
-                    <p className="mt-2 text-3xl font-semibold text-[#102014]">
-                      {criteriaAdvice.length}
-                    </p>
-                  </div>
-                </div>
-                <Button
-                  className="w-full"
-                  onClick={() => setActiveTab("preview")}
-                  type="button"
-                >
-                  进入逐句红黄标注与双向联动预览
+            </div>
+            <div className="flex items-center justify-between gap-4 rounded-2xl border border-[#DDE5DC] bg-[#FAFBF7] p-5 text-sm">
+              <div className="flex items-start gap-2.5 text-[#5F6B61]">
+                <Lock className="mt-0.5 shrink-0 text-[#2F6B45]" size={16} />
+                <span>
+                  登录后解锁反思、{report.training_plan.length} 项互动改句判分与 v2 复写提分对比。
+                </span>
+              </div>
+              <Link className="shrink-0" href="/auth/signup?next=/trial/claim">
+                <Button size="sm" variant="soft">
+                  解锁
                 </Button>
-              </CardContent>
-            </Card>
+              </Link>
+            </div>
+          </div>
 
-            <Card className="border-[#DDE5DC] bg-[#FAFBF7]">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-[#123D24]">
-                  <Lock size={18} className="text-[#2F6B45]" />
-                  登录后解锁完整提分闭环
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <ul className="space-y-2 text-sm leading-6 text-[#5F6B61]">
-                  <li>• 保存个人反思笔记，同步进后续 AI 教练记忆</li>
-                  <li>• 对本篇 {report.training_plan.length} 项训练任务进行 AI 互动改句即时判分</li>
-                  <li>• 基于建议提交 v2 复写版本，可视化查看提分分差</li>
-                  <li>• 自动归档至作文档案与四维雷达成长看板</li>
-                </ul>
-                <div className="flex flex-wrap gap-3">
-                  <Link href="/auth/signup?next=/trial/claim">
-                    <Button>免费注册解锁</Button>
-                  </Link>
-                  <Link href="/auth/login?next=/trial/claim">
-                    <Button variant="outline">登录已有账号</Button>
-                  </Link>
-                </div>
-              </CardContent>
-            </Card>
-          </section>
-
-          <p className="flex items-start gap-2 rounded-2xl bg-[#E8F1E7] px-5 py-4 text-sm leading-6 text-[#5F6B61]">
-            <CheckCircle2 className="mt-0.5 shrink-0 text-[#2F6B45]" size={18} />
+          <p className="flex items-center gap-2 text-xs text-[#8A938B]">
+            <CheckCircle2 className="shrink-0 text-[#2F6B45]" size={14} />
             This is AI-generated training feedback, not an official IELTS score.
           </p>
-        </>
+        </div>
       )}
     </div>
   );

@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+} from "react";
 import {
   ArrowRight,
   CheckCircle2,
@@ -25,9 +32,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { sampleEssay, writingTips } from "@/lib/mock-data";
-import { TASK2_PROMPT_BANK, type PromptBankItem } from "@/lib/prompt-bank";
+import { sampleEssay } from "@/lib/mock-data";
 import { TARGET_BAND_OPTIONS } from "@/lib/profile-options";
+import { TASK2_PROMPT_BANK, type PromptBankItem } from "@/lib/prompt-bank";
 import { TRIAL_STORAGE_KEY, type TrialReportPayload } from "@/lib/trial-types";
 import {
   countEnglishWords,
@@ -129,7 +136,7 @@ export function TrialWriteForm({ hasUsedTrial }: { hasUsedTrial: boolean }) {
     setPromptText(item.prompt);
     setActiveStrategyTip(item.strategyTip);
     setStatusType("success");
-    setStatusMessage(`已填入「${item.questionTypeLabel} · ${item.title}」，可以开始写作。`);
+    setStatusMessage(`已填入「${item.questionTypeLabel} · ${item.title}」`);
     formTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
@@ -170,7 +177,9 @@ export function TrialWriteForm({ hasUsedTrial }: { hasUsedTrial: boolean }) {
         method: "POST",
       });
 
-      const payload = (await response.json().catch(() => ({}))) as Partial<TrialReportPayload> & {
+      const payload = (await response
+        .json()
+        .catch(() => ({}))) as Partial<TrialReportPayload> & {
         code?: string;
         error?: string;
       };
@@ -296,64 +305,80 @@ export function TrialWriteForm({ hasUsedTrial }: { hasUsedTrial: boolean }) {
             </Link>
           </div>
         }
-        description="无需注册，直接提交一篇 Task 2 作文，立即体验结构化四维评分与逐句红黄标注。"
+        description="无需注册，立即体验结构化四维评分与点击即显逐句红黄标注。"
         title="免费体验 AI 雅思写作诊断"
       />
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+      <div className="grid gap-6 lg:grid-cols-[1fr_290px]">
         <Card>
-          <CardHeader>
+          <CardHeader className="pb-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <CardTitle>提交你的 Task 2 作文</CardTitle>
-              <div className="flex items-center gap-2 rounded-full border border-[#DDE5DC] bg-[#FAFBF7] px-3 py-1.5 text-sm">
+              <CardTitle>Task 2 体验画布</CardTitle>
+              <div className="flex items-center gap-2 rounded-full border border-[#DDE5DC] bg-[#FAFBF7] px-3 py-1 text-xs">
                 <Clock
                   className={
                     remainingSeconds <= 300 ? "text-[#A33F31]" : "text-[#2F6B45]"
                   }
-                  size={15}
+                  size={14}
                 />
                 <span className="font-mono font-medium text-[#123D24]">
                   {formatTimer(remainingSeconds)}
                 </span>
                 <button
                   aria-label={isTimerRunning ? "暂停计时" : "开始 40 分钟计时"}
-                  className="rounded-full p-1 text-[#2F6B45] transition hover:bg-[#E8F1E7]"
+                  className="rounded-full p-0.5 text-[#2F6B45] transition hover:bg-[#E8F1E7]"
                   onClick={() => setIsTimerRunning((prev) => !prev)}
                   type="button"
                 >
-                  {isTimerRunning ? <Pause size={14} /> : <Play size={14} />}
+                  {isTimerRunning ? <Pause size={13} /> : <Play size={13} />}
                 </button>
                 <button
                   aria-label="重置计时器"
-                  className="rounded-full p-1 text-[#5F6B61] transition hover:bg-[#E8F1E7]"
+                  className="rounded-full p-0.5 text-[#5F6B61] transition hover:bg-[#E8F1E7]"
                   onClick={() => {
                     setIsTimerRunning(false);
                     setRemainingSeconds(EXAM_TIMER_SECONDS);
                   }}
                   type="button"
                 >
-                  <RotateCcw size={14} />
+                  <RotateCcw size={13} />
                 </button>
               </div>
             </div>
           </CardHeader>
           <CardContent>
-            <form className="space-y-5" onSubmit={handleSubmit}>
-              <label className="space-y-2 text-sm font-medium text-[#102014]">
-                题目类型
-                <Input
-                  list="trial-topic-type-options"
-                  onChange={(event) => setTopicType(event.target.value)}
-                  placeholder="例如：教育 / 科技"
-                  value={topicType}
-                />
-                <datalist id="trial-topic-type-options">
-                  {topicTypeOptions.map((option) => (
-                    <option key={option} value={option} />
-                  ))}
-                </datalist>
-              </label>
-              <label className="space-y-2 text-sm font-medium text-[#102014]">
+            <form className="space-y-4" onSubmit={handleSubmit}>
+              <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
+                <label className="space-y-1.5 text-sm font-medium text-[#102014]">
+                  话题分类
+                  <Input
+                    list="trial-topic-type-options"
+                    onChange={(event) => setTopicType(event.target.value)}
+                    placeholder="例如：教育 / 科技"
+                    value={topicType}
+                  />
+                  <datalist id="trial-topic-type-options">
+                    {topicTypeOptions.map((option) => (
+                      <option key={option} value={option} />
+                    ))}
+                  </datalist>
+                </label>
+                <label className="space-y-1.5 text-sm font-medium text-[#102014]">
+                  目标分数
+                  <Select
+                    onChange={(event) => setSelectedTargetBand(event.target.value)}
+                    value={selectedTargetBand}
+                  >
+                    {TARGET_BAND_OPTIONS.map((band) => (
+                      <option key={band} value={band.toFixed(1)}>
+                        {band.toFixed(1)}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+              </div>
+
+              <label className="block space-y-1.5 text-sm font-medium text-[#102014]">
                 题目内容
                 <Textarea
                   onChange={(event) => {
@@ -361,7 +386,7 @@ export function TrialWriteForm({ hasUsedTrial }: { hasUsedTrial: boolean }) {
                     setActiveStrategyTip(null);
                   }}
                   placeholder="在此粘贴或从下方精选题目一键填入..."
-                  rows={4}
+                  rows={3}
                   value={promptText}
                 />
                 {activeStrategyTip ? (
@@ -370,20 +395,20 @@ export function TrialWriteForm({ hasUsedTrial }: { hasUsedTrial: boolean }) {
                   </p>
                 ) : null}
               </label>
-              <label className="space-y-2 text-sm font-medium text-[#102014]">
+
+              <label className="block space-y-1.5 text-sm font-medium text-[#102014]">
                 <span className="flex flex-wrap items-center justify-between gap-2">
-                  <span>你的作文</span>
+                  <span>英文作文正文</span>
                   <span className="text-xs font-normal text-[#5F6B61]">
                     <strong className="text-[#123D24]">{wordCount}</strong> /{" "}
-                    {RECOMMENDED_ESSAY_WORDS} 推荐词数（支持 {MIN_ESSAY_WORDS}-
-                    {MAX_ESSAY_WORDS}）
+                    {RECOMMENDED_ESSAY_WORDS} 词（{MIN_ESSAY_WORDS}-{MAX_ESSAY_WORDS}）
                   </span>
                 </span>
                 <Textarea
-                  className="min-h-48"
+                  className="min-h-64 leading-7"
                   onChange={(event) => setEssayText(event.target.value)}
                   placeholder="Start writing your essay here..."
-                  rows={8}
+                  rows={10}
                   value={essayText}
                 />
                 <div className="h-1.5 overflow-hidden rounded-full bg-[#E9EEE8]">
@@ -393,62 +418,39 @@ export function TrialWriteForm({ hasUsedTrial }: { hasUsedTrial: boolean }) {
                   />
                 </div>
               </label>
-              <label className="space-y-2 text-sm font-medium text-[#102014]">
-                目标分数
-                <Select
-                  onChange={(event) => setSelectedTargetBand(event.target.value)}
-                  value={selectedTargetBand}
-                >
-                  {TARGET_BAND_OPTIONS.map((band) => (
-                    <option key={band} value={band.toFixed(1)}>
-                      {band.toFixed(1)}
-                    </option>
-                  ))}
-                </Select>
-              </label>
-              <Button onClick={loadSampleEssay} type="button" variant="soft">
-                填入示例作文快速体验
-              </Button>
+
               <StatusMessage message={statusMessage} type={statusType} />
-              <Button className="w-full" size="lg" type="submit">
-                免费生成诊断报告
-                <ArrowRight size={18} />
-              </Button>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <Button onClick={loadSampleEssay} size="sm" type="button" variant="soft">
+                  填入示例作文快速体验
+                </Button>
+                <Button size="lg" type="submit">
+                  免费生成诊断报告
+                  <ArrowRight size={17} />
+                </Button>
+              </div>
             </form>
           </CardContent>
         </Card>
 
-        <aside className="space-y-5">
-          <Card className="bg-[#E8F1E7]">
-            <CardContent className="space-y-3 p-6 text-sm leading-6 text-[#123D24]">
-              <p className="flex items-center gap-2 font-semibold">
-                <Sparkles size={18} />
-                免注册即可体验完整能力
+        {/* 精简单卡体验说明侧栏 */}
+        <aside className="xl:sticky xl:top-6 xl:self-start">
+          <Card className="border-[#CFE0CC] bg-[#F3F8F2]">
+            <CardContent className="space-y-4 p-5 text-sm leading-6">
+              <p className="flex items-center gap-2 font-semibold text-[#123D24]">
+                <Sparkles size={17} className="text-[#2F6B45]" />
+                本次免费体验包含
               </p>
-              <ul className="space-y-2 text-[#5F6B61]">
+              <ul className="space-y-2 text-xs leading-5 text-[#5F6B61]">
                 <li>• 真实 Gemini 四维评分与雅思进位校准</li>
-                <li>• 逐句标红错句与标黄提分改写联动</li>
-                <li>• 登录后一键导入本篇报告，无需重跑</li>
+                <li>• 沉浸式标红/标黄点击即显批注</li>
+                <li>• 登录后一键导入报告，无需重跑</li>
               </ul>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle>写作建议</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {writingTips.map((tip) => (
-                <div className="flex items-start gap-2.5" key={tip}>
-                  <CheckCircle2 className="mt-0.5 shrink-0 text-[#2F6B45]" size={16} />
-                  <p className="text-sm leading-6 text-[#5F6B61]">{tip}</p>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="flex items-start gap-3 p-5 text-sm leading-6 text-[#5F6B61]">
-              <ShieldCheck className="mt-0.5 shrink-0 text-[#2F6B45]" size={18} />
-              反馈仅用于训练诊断，不代表官方 IELTS 成绩。
+              <div className="flex items-start gap-2 rounded-xl bg-white/80 p-3 text-xs leading-5 text-[#5F6B61]">
+                <ShieldCheck className="mt-0.5 shrink-0 text-[#2F6B45]" size={15} />
+                反馈仅用于训练诊断，不代表官方 IELTS 成绩。
+              </div>
             </CardContent>
           </Card>
         </aside>
@@ -456,7 +458,7 @@ export function TrialWriteForm({ hasUsedTrial }: { hasUsedTrial: boolean }) {
 
       <PromptBankSection
         onSelectPrompt={applySamplePrompt}
-        title="没有现成题目？五大题型一键填入体验"
+        title="没有现成题目？精选五大题型一键填入"
       />
     </>
   );

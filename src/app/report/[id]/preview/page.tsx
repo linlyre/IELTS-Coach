@@ -64,12 +64,19 @@ export default async function ImprovementPreviewPage({
     <AppShell>
       <PageHeading
         action={
-          <Link href={`/report/${writingReport.reportId}`}>
-            <Button variant="outline">
-              <ArrowLeft size={16} />
-              返回报告
-            </Button>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href={`/report/${writingReport.reportId}`}>
+              <Button size="sm" variant="outline">
+                <ArrowLeft size={15} />
+                返回报告
+              </Button>
+            </Link>
+            <Link href={`/report/${writingReport.reportId}#reflection-section`}>
+              <Button size="sm" variant="soft">
+                前往反思与训练
+              </Button>
+            </Link>
+          </div>
         }
         description={`${writingReport.taskType} · 诊断分 ${writingReport.diagnosticBand} · 目标分 ${writingReport.targetBand}`}
         title="提升预览"
