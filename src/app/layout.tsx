@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import { Analytics } from "@vercel/analytics/next";
 
 import "./globals.css";
@@ -13,11 +14,22 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const cloudflareWebAnalyticsToken =
+    process.env.NEXT_PUBLIC_CLOUDFLARE_WEB_ANALYTICS_TOKEN?.trim();
+
   return (
     <html lang="zh-CN">
       <body>
         {children}
         <Analytics />
+        {cloudflareWebAnalyticsToken ? (
+          <Script
+            data-cf-beacon={JSON.stringify({ token: cloudflareWebAnalyticsToken })}
+            src="https://static.cloudflareinsights.com/beacon.min.js"
+            strategy="afterInteractive"
+            type="module"
+          />
+        ) : null}
       </body>
     </html>
   );
