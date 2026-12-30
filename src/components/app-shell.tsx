@@ -76,7 +76,7 @@ export async function AppShell({
 
   return (
     <div className="min-h-screen px-4 py-6 sm:px-6 lg:px-10">
-      <div className="mx-auto max-w-[1440px] overflow-hidden rounded-[32px] border border-white/70 bg-[#FAFBF7]/95 shadow-[0_24px_70px_rgba(18,61,36,0.12)] backdrop-blur">
+      <div className="mx-auto max-w-[1440px] overflow-x-clip rounded-[32px] border border-[#E2E4DC]/80 bg-[#FAF9F5]/95 shadow-[0_24px_70px_rgba(18,61,36,0.09)] backdrop-blur">
         <SiteHeader
           initialIsAuthed={headerContext.initialIsAuthed}
           latestReportHref={headerContext.latestReportHref}

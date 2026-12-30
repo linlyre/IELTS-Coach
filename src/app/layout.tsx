@@ -1,8 +1,16 @@
 import type { Metadata } from "next";
+import { Inter } from "next/font/google";
 import Script from "next/script";
 import { Analytics } from "@vercel/analytics/next";
 
 import "./globals.css";
+
+const inter = Inter({
+  display: "swap",
+  subsets: ["latin"],
+  variable: "--font-inter",
+  weight: ["400", "500", "600", "700"],
+});
 
 export const metadata: Metadata = {
   title: "雅思写作提分教练",
@@ -14,14 +22,16 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const cloudflareWebAnalyticsToken =
-    process.env.NEXT_PUBLIC_CLOUDFLARE_WEB_ANALYTICS_TOKEN?.trim();
+  const isVercelProd = process.env.VERCEL === "1" && process.env.NODE_ENV === "production";
+  const cloudflareWebAnalyticsToken = isVercelProd
+    ? process.env.NEXT_PUBLIC_CLOUDFLARE_WEB_ANALYTICS_TOKEN?.trim()
+    : "";
 
   return (
-    <html lang="zh-CN">
+    <html className={inter.variable} lang="zh-CN">
       <body>
         {children}
-        <Analytics />
+        {isVercelProd ? <Analytics /> : null}
         {cloudflareWebAnalyticsToken ? (
           <Script
             data-cf-beacon={JSON.stringify({ token: cloudflareWebAnalyticsToken })}

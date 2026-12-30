@@ -1,26 +1,45 @@
 @import "tailwindcss";
 
 :root {
-  --background: #eef3ee;
-  --foreground: #102014;
-  --surface: #fafbf7;
+  /* A · 牛津书房 · 学术森林金 */
+  --background: #f7f6f2;
+  --foreground: #132018;
+  --surface: #faf9f5;
   --surface-card: #ffffff;
   --brand-deep: #123d24;
-  --brand-moss: #2f6b45;
-  --brand-soft: #e8f1e7;
-  --text-secondary: #5f6b61;
-  --text-muted: #8a938b;
-  --border: #dde5dc;
-  --border-subtle: #e9eee8;
-  --warning: #d89b32;
-  --danger: #c96a5b;
+  --brand-moss: #245b3a;
+  --brand-soft: #e9f2ec;
+  --brand-hero: #163d26;
+  --accent-gold: #c68b2c;
+  --accent-gold-soft: #fbf4e4;
+  --accent-gold-text: #8a5b0e;
+  --text-secondary: #5a665e;
+  --text-muted: #7e8881;
+  --border: #e2e4dc;
+  --border-subtle: #ebece6;
+  --warning: #946200;
+  --danger: #b44335;
+  --diff-red: #b44335;
+  --diff-red-soft: #fdf1ef;
+  --diff-red-border: #efc6bf;
+  --diff-yellow: #946200;
+  --diff-yellow-soft: #fef8e6;
+  --diff-yellow-border: #e8d59c;
+  --diff-green: #1d6b42;
+  --diff-green-soft: #ebf7f0;
+  --diff-green-border: #bbdac7;
+
+  /* 纸墨阻尼 · Measured Academic */
+  --motion-duration: 280ms;
+  --motion-fast: 160ms;
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: Inter, "Noto Sans SC", system-ui, sans-serif;
-  --font-serif: "Noto Serif SC", "Songti SC", serif;
+  --font-sans: var(--font-inter), "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  --font-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
 }
 
 * {
@@ -30,10 +49,11 @@
 body {
   min-height: 100vh;
   background:
-    radial-gradient(circle at 20% 10%, rgba(232, 241, 231, 0.9), transparent 26rem),
-    linear-gradient(135deg, #e5ede4 0%, #f4f7f1 44%, #e9f0e9 100%);
+    radial-gradient(circle at 18% 8%, rgba(233, 242, 236, 0.85), transparent 28rem),
+    radial-gradient(circle at 86% 12%, rgba(251, 244, 228, 0.65), transparent 24rem),
+    linear-gradient(155deg, #f3f2ec 0%, #f7f6f2 50%, #f1f4ef 100%);
   color: var(--foreground);
-  font-family: Inter, "Noto Sans SC", system-ui, sans-serif;
+  font-family: var(--font-inter), "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
 }
 
 a {
@@ -46,4 +66,270 @@ input,
 textarea,
 select {
   font: inherit;
+}
+
+select {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+}
+
+select::picker-icon {
+  display: none;
+}
+
+.band-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 纸墨阻尼动效原语 */
+@keyframes academic-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes mark-pulse-red {
+  0% {
+    box-shadow: 0 0 0 0 rgba(180, 67, 53, 0.38);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(180, 67, 53, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(180, 67, 53, 0);
+  }
+}
+
+@keyframes mark-pulse-yellow {
+  0% {
+    box-shadow: 0 0 0 0 rgba(148, 98, 0, 0.34);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(148, 98, 0, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(148, 98, 0, 0);
+  }
+}
+
+@keyframes shimmer-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes pop-check {
+  0% {
+    transform: scale(0.75);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-academic-enter {
+  animation: academic-enter var(--motion-duration) var(--motion-ease) both;
+}
+
+.animate-mark-pulse-red {
+  animation: mark-pulse-red 680ms var(--motion-ease);
+}
+
+.animate-mark-pulse-yellow {
+  animation: mark-pulse-yellow 680ms var(--motion-ease);
+}
+
+.animate-pop-check {
+  animation: pop-check 360ms var(--motion-ease) both;
+}
+
+.shimmer-overlay {
+  position: relative;
+  overflow: hidden;
+}
+
+.shimmer-overlay::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: shimmer-sweep 1.2s linear infinite;
+}
+
+/* 路演惊艳升级版：首屏错落入场 / 暖金扫光 / 扫描光 / 绿增延迟 / 考官印章 / 3D 翻面 / 渐进披露 */
+@keyframes gold-sheen {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+@keyframes scan-beam {
+  0% {
+    transform: translateX(-110%);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  85% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateX(230%);
+    opacity: 0;
+  }
+}
+
+@keyframes diff-ins-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes examiner-stamp {
+  0% {
+    opacity: 0;
+    transform: scale(1.38) rotate(-12deg);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(0.96) rotate(-2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-3deg);
+  }
+}
+
+.animate-stagger-1 {
+  animation: academic-enter 420ms var(--motion-ease) 0ms both;
+}
+
+.animate-stagger-2 {
+  animation: academic-enter 420ms var(--motion-ease) 80ms both;
+}
+
+.animate-stagger-3 {
+  animation: academic-enter 420ms var(--motion-ease) 160ms both;
+}
+
+.animate-stagger-4 {
+  animation: academic-enter 420ms var(--motion-ease) 240ms both;
+}
+
+.gold-sheen-badge {
+  position: relative;
+  overflow: hidden;
+}
+
+.gold-sheen-badge::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 48%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 251, 235, 0.72),
+    transparent
+  );
+  animation: gold-sheen 900ms var(--motion-ease) 260ms 1 both;
+}
+
+.animate-scan-beam {
+  animation: scan-beam 1.15s var(--motion-ease) both;
+}
+
+.animate-diff-ins {
+  animation: diff-ins-reveal 260ms var(--motion-ease) 120ms both;
+}
+
+.animate-examiner-stamp {
+  animation: examiner-stamp 380ms var(--motion-ease) both;
+}
+
+.card-3d-scene {
+  perspective: 1400px;
+}
+
+.card-3d-inner {
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform 460ms var(--motion-ease);
+}
+
+.card-3d-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.card-3d-face {
+  grid-area: 1 / 1;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.card-3d-back {
+  transform: rotateY(180deg);
+}
+
+.reveal-section {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 520ms var(--motion-ease),
+    transform 520ms var(--motion-ease);
+}
+
+.reveal-section.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-section {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { requireOnboardedUser } from "@/lib/auth";
+import { formatBand, formatBandDelta } from "@/lib/format-band";
 import { getEssayLibraryData } from "@/lib/learning-data";
 
 type EssaysPageProps = {
@@ -104,22 +105,22 @@ export default async function EssaysPage({ searchParams }: EssaysPageProps) {
               <CardTitle>我的进度</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-5xl font-semibold text-[#123D24]">
+              <p className="band-num text-5xl font-semibold text-[#123D24]">
                 {essayLibraryData.progress.total}
               </p>
-              <p className="mt-1 text-sm text-[#5F6B61]">总作文数</p>
+              <p className="mt-1 text-sm text-[#5A665E]">总作文数</p>
               <div className="mt-5 space-y-3 text-sm">
                 <div className="flex justify-between">
                   <span>已完成</span>
-                  <span>{essayLibraryData.progress.completed}</span>
+                  <span className="band-num">{essayLibraryData.progress.completed}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>进行中</span>
-                  <span>{essayLibraryData.progress.inProgress}</span>
+                  <span className="band-num">{essayLibraryData.progress.inProgress}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>待反思</span>
-                  <span>{essayLibraryData.progress.pendingReflection}</span>
+                  <span className="band-num">{essayLibraryData.progress.pendingReflection}</span>
                 </div>
               </div>
             </CardContent>
@@ -129,12 +130,13 @@ export default async function EssaysPage({ searchParams }: EssaysPageProps) {
               <CardTitle>最近提升</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-4xl font-semibold text-[#123D24]">
-                {essayLibraryData.improvementDelta >= 0 ? "+" : ""}
-                {essayLibraryData.improvementDelta.toFixed(1)}
+              <p className="band-num text-4xl font-semibold text-[#123D24]">
+                {formatBandDelta(essayLibraryData.improvementDelta)}
               </p>
-              <p className="text-sm text-[#5F6B61]">诊断分提升</p>
-              <BandTrendChart data={essayLibraryData.bandTrend} />
+              <p className="text-sm text-[#5A665E]">诊断分提升</p>
+              <div className="mt-3">
+                <BandTrendChart compact data={essayLibraryData.bandTrend} />
+              </div>
             </CardContent>
           </Card>
         </aside>
@@ -188,8 +190,8 @@ export default async function EssaysPage({ searchParams }: EssaysPageProps) {
               </form>
             </div>
 
-            <div className="overflow-hidden rounded-2xl border border-[#E9EEE8]">
-              <table className="w-full table-fixed border-collapse text-left text-sm">
+            <div className="overflow-x-auto rounded-2xl border border-[#E2E4DC]">
+              <table className="w-full min-w-[820px] table-fixed border-collapse text-left text-sm">
                 <thead className="bg-[#FAFBF7] text-xs font-medium text-[#5F6B61]">
                   <tr>
                     <th className="w-[22%] px-4 py-4 font-medium">作文</th>
@@ -223,12 +225,14 @@ export default async function EssaysPage({ searchParams }: EssaysPageProps) {
                         {essay.createdAt}
                       </td>
                       <td className="px-3 py-4 align-middle">
-                        <Badge>{essay.diagnosticBand}</Badge>
+                        <Badge className="band-num">
+                          {formatBand(essay.diagnosticBand)}
+                        </Badge>
                       </td>
-                      <td className="truncate px-3 py-4 align-middle text-xs leading-5 text-[#102014]">
+                      <td className="truncate px-3 py-4 align-middle text-xs leading-5 text-[#132018]">
                         {essay.biggestGap}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-4 align-middle text-xs text-[#102014]">
+                      <td className="band-num whitespace-nowrap px-3 py-4 align-middle text-xs text-[#132018]">
                         {essay.drillCompleted}/{essay.drillTotal} 练习
                       </td>
                       <td className="px-3 py-4 align-middle">

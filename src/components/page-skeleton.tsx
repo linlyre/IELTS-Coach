@@ -196,7 +196,7 @@ function SettingsSkeleton() {
 export function PageSkeleton({ variant }: { variant: PageSkeletonVariant }) {
   return (
     <div className="min-h-screen px-4 py-6 sm:px-6 lg:px-10">
-      <div className="mx-auto max-w-[1440px] overflow-hidden rounded-[32px] border border-white/70 bg-[#FAFBF7]/95 shadow-[0_24px_70px_rgba(18,61,36,0.12)] backdrop-blur">
+      <div className="mx-auto max-w-[1440px] overflow-x-clip rounded-[32px] border border-[#E2E4DC]/80 bg-[#FAF9F5]/95 shadow-[0_24px_70px_rgba(18,61,36,0.09)] backdrop-blur">
         <div className="relative flex flex-col gap-5 border-b border-[#E9EEE8] px-6 py-5 sm:px-10 lg:flex-row lg:items-center lg:justify-between lg:px-14">
           <div className="absolute inset-x-0 top-0 h-0.5 animate-pulse bg-[#2F6B45]/80" />
           <div className="flex items-center gap-3">

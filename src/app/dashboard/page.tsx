@@ -76,10 +76,10 @@ export default async function DashboardPage() {
                     <Icon size={17} />
                   </IconPill>
                 </div>
-                <p className="mt-3 text-4xl font-semibold text-[#102014]">
+                <p className="band-num mt-3 text-4xl font-semibold text-[#132018]">
                   {metric.value}
                 </p>
-                <p className="mt-2 text-xs leading-5 text-[#8A938B]">
+                <p className="mt-2 text-xs leading-5 text-[#7E8881]">
                   {metric.detail}
                 </p>
               </CardContent>
@@ -103,8 +103,11 @@ export default async function DashboardPage() {
             <CardTitle>分数趋势</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            <BandTrendChart data={dashboardData.bandTrend} />
-            <p className="rounded-xl bg-[#F3F8F2] px-4 py-2.5 text-sm text-[#5F6B61]">
+            <BandTrendChart
+              data={dashboardData.bandTrend}
+              targetBand={profile.target_band}
+            />
+            <p className="rounded-xl bg-[#E9F2EC] px-4 py-2.5 text-sm text-[#5A665E]">
               {dashboardData.trendInsight}
             </p>
           </CardContent>
@@ -116,7 +119,7 @@ export default async function DashboardPage() {
           </CardHeader>
           <CardContent className="space-y-3">
             <CriteriaRadarChart data={dashboardData.criteriaAverage} />
-            <p className="rounded-xl bg-[#F3F8F2] px-4 py-2.5 text-sm text-[#5F6B61]">
+            <p className="rounded-xl bg-[#E9F2EC] px-4 py-2.5 text-sm text-[#5A665E]">
               {dashboardData.weaknessInsight}
             </p>
           </CardContent>
@@ -177,17 +180,17 @@ export default async function DashboardPage() {
               <div className="space-y-2">
                 {dashboardData.coachMemoryTimeline.slice(0, 2).map((item) => (
                   <Link
-                    className="block rounded-xl border border-[#E9EEE8] bg-white px-3.5 py-2.5 text-xs leading-5 transition hover:border-[#2F6B45]"
+                    className="block rounded-xl border border-[#E2E4DC] bg-white px-3.5 py-2.5 text-xs leading-5 transition hover:border-[#245B3A]"
                     href={`/report/${item.reportId}`}
                     key={item.reportId}
                   >
                     <div className="flex items-center justify-between font-medium text-[#123D24]">
-                      <span>
+                      <span className="band-num">
                         {item.date} · Band {item.band.toFixed(1)}
                       </span>
-                      <span className="text-[#2F6B45]">查看 →</span>
+                      <span className="text-[#245B3A]">查看 →</span>
                     </div>
-                    <p className="mt-0.5 line-clamp-2 text-[#5F6B61]">
+                    <p className="mt-0.5 line-clamp-2 text-[#5A665E]">
                       {item.weaknessPattern || item.suggestedStrategy}
                     </p>
                   </Link>

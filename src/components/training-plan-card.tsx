@@ -419,22 +419,36 @@ export function TrainingPlanCard({
                     <div
                       className={
                         feedback.passed
-                          ? "space-y-2 rounded-xl border border-[#BBD7B8] bg-[#E8F1E7] p-3 text-sm"
-                          : "space-y-2 rounded-xl border border-[#E8D69A] bg-[#FFFDF4] p-3 text-sm"
+                          ? "animate-academic-enter space-y-2.5 rounded-xl border border-[#BBDAC7] bg-[#EBF7F0] p-4 text-sm"
+                          : "animate-academic-enter space-y-2.5 rounded-xl border border-[#E8D59C] bg-[#FEF8E6]/70 p-4 text-sm"
                       }
                     >
-                      <div className="flex items-center gap-2 font-semibold text-[#123D24]">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 font-semibold text-[#123D24]">
+                          {feedback.passed ? (
+                            <CheckCircle2
+                              className="animate-pop-check text-[#1D6B42]"
+                              size={16}
+                            />
+                          ) : null}
+                          <span className="band-num">
+                            {feedback.passed
+                              ? `改写通过 · ${feedback.score}/5`
+                              : `可继续打磨 · ${feedback.score}/5`}
+                          </span>
+                        </div>
                         {feedback.passed ? (
-                          <CheckCircle2 className="text-[#2F6B45]" size={16} />
+                          <span
+                            className="animate-examiner-stamp inline-flex items-center gap-1 rounded-full border border-[#C68B2C]/60 bg-[#FBF4E4] px-2.5 py-0.5 text-[11px] font-semibold text-[#8A5B0E] shadow-xs"
+                            key={`${task.id}-${feedback.score}-${feedback.feedback.slice(0, 12)}`}
+                          >
+                            <CheckCircle2 size={12} />
+                            考官批阅通过 · Passed
+                          </span>
                         ) : null}
-                        <span>
-                          {feedback.passed
-                            ? `改写通过 · ${feedback.score}/5`
-                            : `可继续打磨 · ${feedback.score}/5`}
-                        </span>
                       </div>
-                      <p className="leading-6 text-[#102014]">{feedback.feedback}</p>
-                      <p className="rounded-lg bg-white/80 px-3 py-2 text-xs leading-5 text-[#123D24]">
+                      <p className="leading-6 text-[#132018]">{feedback.feedback}</p>
+                      <p className="rounded-lg bg-white/85 px-3 py-2 text-xs leading-5 text-[#123D24]">
                         <span className="font-semibold">参考表达：</span>
                         {feedback.improved_example}
                       </p>

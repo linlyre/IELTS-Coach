@@ -8,6 +8,7 @@ import { PageHeading } from "@/components/page-heading";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { requireOnboardedUser } from "@/lib/auth";
+import { formatBand } from "@/lib/format-band";
 import { getWritingReportView } from "@/lib/report-data";
 
 type ImprovementPreviewPageProps = {
@@ -83,7 +84,7 @@ export default async function ImprovementPreviewPage({
             </Link>
           </div>
         }
-        description={`${writingReport.taskType} · 诊断分 ${writingReport.diagnosticBand} · 目标分 ${writingReport.targetBand}`}
+        description={`${writingReport.taskType} · 诊断分 ${formatBand(writingReport.diagnosticBand)} · 目标分 ${formatBand(writingReport.targetBand)}`}
         title="提升预览"
       />
 

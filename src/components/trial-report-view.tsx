@@ -17,6 +17,7 @@ import { PageHeading } from "@/components/page-heading";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatBand } from "@/lib/format-band";
 import { TRIAL_STORAGE_KEY, type TrialReportPayload } from "@/lib/trial-types";
 import { cn } from "@/lib/utils";
 
@@ -212,14 +213,14 @@ export function TrialReportView() {
           {/* 紧凑 Hero 诊断头 */}
           <Card className="overflow-hidden border-[#DDE5DC]">
             <div className="grid lg:grid-cols-[0.9fr_1.1fr]">
-              <div className="bg-[#1F4E30] p-6 text-white">
-                <p className="text-xs font-medium text-[#CBE6C7]">诊断分数（非官方）</p>
+              <div className="bg-[#163D26] p-6 text-white">
+                <p className="text-xs font-medium text-[#CBE0D2]">诊断分数（非官方）</p>
                 <div className="mt-1 flex items-baseline gap-3">
-                  <span className="text-5xl font-semibold">
-                    {report.diagnostic_band}
+                  <span className="band-num font-serif text-5xl font-semibold">
+                    {formatBand(report.diagnostic_band)}
                   </span>
-                  <span className="text-sm text-white/75">
-                    目标分 {report.target_band}
+                  <span className="band-num text-sm text-white/75">
+                    目标分 {formatBand(report.target_band)}
                   </span>
                 </div>
                 <p className="mt-4 text-sm leading-7 text-white/90">
@@ -271,8 +272,8 @@ export function TrialReportView() {
                       <p className="font-semibold">{item.name}</p>
                       <p className="text-xs text-[#8A938B]">{item.english}</p>
                     </div>
-                    <p className="text-2xl font-semibold text-[#123D24]">
-                      {item.score}
+                    <p className="band-num text-2xl font-semibold text-[#123D24]">
+                      {formatBand(item.score)}
                     </p>
                   </div>
                   <div className="mt-3 h-1.5 rounded-full bg-[#E9EEE8]">
@@ -324,9 +325,9 @@ export function TrialReportView() {
             </div>
           </div>
 
-          <p className="flex items-center gap-2 text-xs text-[#8A938B]">
-            <CheckCircle2 className="shrink-0 text-[#2F6B45]" size={14} />
-            This is AI-generated training feedback, not an official IELTS score.
+          <p className="flex items-center gap-2 text-xs text-[#7E8881]">
+            <CheckCircle2 className="shrink-0 text-[#245B3A]" size={14} />
+            AI 诊断仅用于写作训练参考，不代表官方 IELTS 成绩。
           </p>
         </div>
       )}

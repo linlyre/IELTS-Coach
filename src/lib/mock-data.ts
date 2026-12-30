@@ -1,3 +1,5 @@
+import type { NotebookData, NotebookEntry } from "@/lib/notebook-data";
+
 export const userProfile = {
   targetBand: 7.0,
   targetBandLabel: "7.0",
@@ -141,7 +143,8 @@ export const essayRecords = [
 export const writingReport = {
   essayId: "demo",
   taskType: "Task 2 学术类",
-  taskTitle: "科技发展利大于弊",
+  taskTitle:
+    "Some people believe that technology has more advantages than disadvantages. To what extent do you agree or disagree?",
   createdAt: "2026-05-28 10:34",
   originalEssay: [
     "Nowadays, technology is developing very fast and it influences almost every part of people's lives. Many people think that technology has more advantages than disadvantages. I agree with this opinion because technology makes our life easier and more comfortable.",
@@ -204,11 +207,11 @@ export const writingReport = {
         original:
           "This saves time and gives people more choices.",
         aiAnswer:
-          "This saves time and gives people more choices.",
+          "This flexibility saves commuting time and gives learners broader access to global resources.",
         issue: "指代略泛",
         category: "Coherence & Cohesion",
         explanation:
-          "This 的指代可以成立，但前句信息较多，下一步可改成 a clearer subject 来提升衔接清晰度。",
+          "句首的 This 指代前文多个信息，指向不够明确；改为具体名词短语 This flexibility 并细化收益对象，可显著提升段落衔接清晰度。",
       },
     ],
     yellowSentences: [
@@ -423,4 +426,75 @@ export const essayLibraryData = {
     ).length,
   },
   improvementDelta: 1.0,
+};
+
+export const demoNotebookEntries: NotebookEntry[] = [
+  ...writingReport.improvementPreview.redSentences.map((item, index) => ({
+    category: item.category as NotebookEntry["category"],
+    createdAt: "2026/05/28",
+    essayTitle: "科技与日常生活 · Task 2",
+    explanation: item.explanation,
+    id: `demo-red-${index + 1}`,
+    improved: item.aiAnswer,
+    issue: item.issue,
+    original: item.original,
+    practiceTip: null,
+    reportId: "demo",
+    type: "red" as const,
+  })),
+  ...writingReport.improvementPreview.yellowSentences.map((item, index) => ({
+    category: item.category as NotebookEntry["category"],
+    createdAt: "2026/05/28",
+    essayTitle: "科技与日常生活 · Task 2",
+    explanation: item.whyItWorks,
+    id: `demo-yellow-${index + 1}`,
+    improved: item.aiImprovement,
+    issue: item.issue,
+    original: item.original,
+    practiceTip: item.practiceTip,
+    reportId: "demo",
+    type: "yellow" as const,
+  })),
+  {
+    category: "Grammar Range & Accuracy",
+    createdAt: "2026/05/22",
+    essayTitle: "政府优先投资公共交通 · Task 2",
+    explanation:
+      "AI 判分 5/5 · 成功使用让步状语从句整合两个短句，主谓一致准确，句式节奏更接近 7.0 水平。",
+    id: "demo-drill-1",
+    improved:
+      "Although expanding road networks may ease congestion temporarily, long-term investment in public transit delivers far more sustainable benefits.",
+    issue: "复合句整合通过",
+    original:
+      "Building new roads can reduce traffic jams for a short time. However, investing in public transport is better in the long term.",
+    practiceTip: "在让步段中用 Although / While 替代机械的 However，可明显提升句式流畅度。",
+    reportId: "demo",
+    type: "drill_passed",
+  },
+  {
+    category: "Task Response",
+    createdAt: "2026/05/16",
+    essayTitle: "学生出国留学的利与弊 · Task 2",
+    explanation:
+      "AI 判分 5/5 · 将泛化的“开拓眼界”具象化为跨文化沟通与独立解决问题的能力，论证更具说服力。",
+    id: "demo-drill-2",
+    improved:
+      "Studying overseas compels undergraduates to navigate unfamiliar academic norms and collaborate across cultures, fostering resilience that employers highly value.",
+    issue: "论证展开通过",
+    original: "Studying abroad helps students broaden their horizons and learn many useful things.",
+    practiceTip: "抽象观点后立刻补足“具体行为 → 带来的能力/结果”两步因果链。",
+    reportId: "demo",
+    type: "drill_passed",
+  },
+];
+
+export const demoNotebookData: NotebookData = {
+  entries: demoNotebookEntries,
+  latestReportId: "demo",
+  summary: {
+    drillPassedCount: demoNotebookEntries.filter((e) => e.type === "drill_passed").length,
+    redCount: demoNotebookEntries.filter((e) => e.type === "red").length,
+    total: demoNotebookEntries.length,
+    yellowCount: demoNotebookEntries.filter((e) => e.type === "yellow").length,
+  },
 };

@@ -9,12 +9,14 @@ import { StatusMessage } from "@/components/status-message";
 import { Textarea } from "@/components/ui/textarea";
 
 export function ReflectionNoteCard({
+  demoPreviewMode = false,
   disabled,
   initialNote,
   onSaved,
   questions,
   reflectionId,
 }: {
+  demoPreviewMode?: boolean;
   disabled: boolean;
   initialNote: string;
   onSaved?: (completed: boolean) => void;
@@ -27,6 +29,23 @@ export function ReflectionNoteCard({
   const [messageType, setMessageType] = useState<"success" | "error">("success");
 
   async function saveReflection() {
+    if (demoPreviewMode) {
+      if (!note.trim()) {
+        setMessageType("error");
+        setMessage("请先写下 1–2 句反思再体验保存。");
+        return;
+      }
+      setIsSaving(true);
+      setMessage("");
+      window.setTimeout(() => {
+        setMessageType("success");
+        setMessage("已记录（示例体验态，不写入云端）；登录或免注册诊断后可永久保存并注入教练记忆。");
+        setIsSaving(false);
+        onSaved?.(true);
+      }, 280);
+      return;
+    }
+
     if (!reflectionId) {
       return;
     }
@@ -73,22 +92,25 @@ export function ReflectionNoteCard({
           </div>
         ))}
         <Textarea
-          disabled={disabled || isSaving}
+          disabled={(!demoPreviewMode && disabled) || isSaving}
           onChange={(event) => setNote(event.target.value)}
           placeholder={
-            disabled
-              ? "示例报告不支持保存个人反思。"
-              : "在此输入你的反思笔记..."
+            demoPreviewMode
+              ? "示例体验态：试着写下本篇最想先改进的一点..."
+              : disabled
+                ? "当前报告暂不支持保存个人反思。"
+                : "在此输入你的反思笔记..."
           }
           rows={4}
           value={note}
         />
         <Button
-          disabled={disabled || isSaving || !reflectionId}
+          disabled={(!demoPreviewMode && (disabled || !reflectionId)) || isSaving}
           onClick={saveReflection}
           type="button"
+          variant={demoPreviewMode ? "soft" : "default"}
         >
-          {isSaving ? "保存中..." : "保存反思"}
+          {isSaving ? "保存中..." : demoPreviewMode ? "体验保存反思" : "保存反思"}
         </Button>
         <StatusMessage message={message} type={messageType} />
       </CardContent>

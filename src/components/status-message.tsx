@@ -15,10 +15,10 @@ export function StatusMessage({
     <p
       role={type === "success" ? "status" : "alert"}
       className={cn(
-        "rounded-2xl px-4 py-3 text-sm leading-6",
+        "animate-academic-enter rounded-2xl border px-4 py-3 text-sm leading-6",
         type === "success"
-          ? "bg-[#E8F1E7] text-[#123D24]"
-          : "bg-[#FCE7E2] text-[#A33F31]",
+          ? "border-[#BBDAC7] bg-[#EBF7F0] text-[#123D24]"
+          : "border-[#EFC6BF] bg-[#FDF1EF] text-[#B44335]",
       )}
     >
       {message}
