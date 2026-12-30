@@ -31,9 +31,14 @@ export default async function ReportPage({ params }: ReportPageProps) {
     notFound();
   }
 
+  const shellProps =
+    id === "demo"
+      ? {}
+      : { initialIsAuthed: true, latestReportHref: `/report/${id}` };
+
   if (writingReport.status === "pending") {
     return (
-      <AppShell>
+      <AppShell {...shellProps}>
         <ClearWriteDraft />
         <PageHeading
           description={`${writingReport.taskType} · 字数：${writingReport.wordCount} 词 · 正在生成诊断报告`}
@@ -50,7 +55,7 @@ export default async function ReportPage({ params }: ReportPageProps) {
 
   if (writingReport.status !== "completed") {
     return (
-      <AppShell>
+      <AppShell {...shellProps}>
         <PageHeading
           description="本次报告尚未生成完整内容。"
           title="报告生成失败"
@@ -96,7 +101,7 @@ export default async function ReportPage({ params }: ReportPageProps) {
   ];
 
   return (
-    <AppShell>
+    <AppShell {...shellProps}>
       {!writingReport.isDemo ? <ClearWriteDraft /> : null}
       <PageHeading
         action={

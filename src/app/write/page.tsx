@@ -3,7 +3,7 @@ import {
   WritePracticeForm,
   type RevisionContext,
 } from "@/components/write-practice-form";
-import { requireOnboardedUser } from "@/lib/auth";
+import { getLatestReportHref, requireOnboardedUser } from "@/lib/auth";
 import { formatBandValue } from "@/lib/profile-options";
 import { createClient } from "@/lib/supabase/server";
 import { isValidUuid } from "@/lib/writing-coach-service";
@@ -29,24 +29,25 @@ async function loadRevisionContext(
   }
 
   const supabase = await createClient();
-  const { data: essay } = await supabase
-    .from("essays")
-    .select("id,topic_type,prompt,essay_text")
-    .eq("id", reviseEssayId)
-    .eq("user_id", userId)
-    .maybeSingle();
+  const [{ data: essay }, { data: report }] = await Promise.all([
+    supabase
+      .from("essays")
+      .select("id,topic_type,prompt,essay_text")
+      .eq("id", reviseEssayId)
+      .eq("user_id", userId)
+      .maybeSingle(),
+    supabase
+      .from("writing_reports")
+      .select("id,diagnostic_band,biggest_gap,priority_fix")
+      .eq("essay_id", reviseEssayId)
+      .eq("user_id", userId)
+      .eq("status", "completed")
+      .maybeSingle(),
+  ]);
 
   if (!essay?.id) {
     return null;
   }
-
-  const { data: report } = await supabase
-    .from("writing_reports")
-    .select("id,diagnostic_band,biggest_gap,priority_fix")
-    .eq("essay_id", essay.id)
-    .eq("user_id", userId)
-    .eq("status", "completed")
-    .maybeSingle();
 
   const issues: RevisionContext["issues"] = [];
 
@@ -87,10 +88,13 @@ async function loadRevisionContext(
 export default async function WritePage({ searchParams }: WritePageProps) {
   const params = await searchParams;
   const { profile, userId } = await requireOnboardedUser("/write");
-  const revisionContext = await loadRevisionContext(userId, params?.revise);
+  const [revisionContext, latestReportHref] = await Promise.all([
+    loadRevisionContext(userId, params?.revise),
+    getLatestReportHref(userId),
+  ]);
 
   return (
-    <AppShell>
+    <AppShell initialIsAuthed={true} latestReportHref={latestReportHref}>
       <WritePracticeForm
         examDate={profile.exam_date}
         initialStatusMessage={params?.message}

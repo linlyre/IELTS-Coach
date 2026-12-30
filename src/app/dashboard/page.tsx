@@ -32,7 +32,14 @@ export default async function DashboardPage() {
   const dashboardData = await getDashboardData({ profile, userId });
 
   return (
-    <AppShell>
+    <AppShell
+      initialIsAuthed={true}
+      latestReportHref={
+        dashboardData.latestReportId
+          ? `/report/${dashboardData.latestReportId}`
+          : "/report/demo"
+      }
+    >
       <PageHeading
         action={
           dashboardData.examCountdown.days !== null ? (

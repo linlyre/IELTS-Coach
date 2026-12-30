@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { CheckCircle2, ChevronDown, ChevronUp, Loader2, Sparkles } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -54,16 +53,20 @@ function pickInitialSentence(
 export function TrainingPlanCard({
   demoPreviewMode = false,
   disabled,
+  onStatusChange,
   practiceSentences = [],
   tasks,
 }: {
   demoPreviewMode?: boolean;
   disabled: boolean;
+  onStatusChange?: (taskId: string, status: "pending" | "completed") => void;
   practiceSentences?: PracticeSentence[];
   tasks: TrainingTask[];
 }) {
-  const router = useRouter();
   const [pendingTaskId, setPendingTaskId] = useState<string | null>(null);
+  const [statusOverrides, setStatusOverrides] = useState<
+    Record<string, "pending" | "completed">
+  >({});
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
   const [selectedSentenceMap, setSelectedSentenceMap] = useState<Record<string, string>>(
     {},
@@ -76,13 +79,27 @@ export function TrainingPlanCard({
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState<"error" | "success">("error");
 
+  function getTaskCompleted(task: TrainingTask) {
+    const override = statusOverrides[task.id];
+    if (override) {
+      return override === "completed";
+    }
+    return task.rawStatus === "completed" || task.status === "已完成";
+  }
+
   async function toggleTaskStatus(task: TrainingTask) {
-    const currentlyCompleted =
-      task.rawStatus === "completed" || task.status === "已完成";
-    const nextStatus = currentlyCompleted ? "pending" : "completed";
+    const currentlyCompleted = getTaskCompleted(task);
+    const previousStatus: "pending" | "completed" = currentlyCompleted
+      ? "completed"
+      : "pending";
+    const nextStatus: "pending" | "completed" = currentlyCompleted
+      ? "pending"
+      : "completed";
 
     setPendingTaskId(task.id);
     setMessage("");
+    setStatusOverrides((prev) => ({ ...prev, [task.id]: nextStatus }));
+    onStatusChange?.(task.id, nextStatus);
 
     try {
       const response = await fetch(`/api/drills/${task.id}`, {
@@ -97,12 +114,17 @@ export function TrainingPlanCard({
       };
 
       if (!response.ok) {
+        setStatusOverrides((prev) => ({ ...prev, [task.id]: previousStatus }));
+        onStatusChange?.(task.id, previousStatus);
         setMessageType("error");
         setMessage(payload.error ?? "训练任务更新失败，请稍后重试。");
         return;
       }
-
-      router.refresh();
+    } catch {
+      setStatusOverrides((prev) => ({ ...prev, [task.id]: previousStatus }));
+      onStatusChange?.(task.id, previousStatus);
+      setMessageType("error");
+      setMessage("网络异常，训练任务更新失败，请稍后重试。");
     } finally {
       setPendingTaskId(null);
     }
@@ -189,6 +211,8 @@ export function TrainingPlanCard({
           [task.id]: feedback,
         }));
         if (feedback.passed) {
+          setStatusOverrides((prev) => ({ ...prev, [task.id]: "completed" }));
+          onStatusChange?.(task.id, "completed");
           setMessageType("success");
           setMessage("改写达标！该训练任务已自动标记为已完成。");
         } else {
@@ -196,8 +220,6 @@ export function TrainingPlanCard({
           setMessage("已收到教练反馈，可参考提示继续修改重试。");
         }
       }
-
-      router.refresh();
     } finally {
       setEvaluatingTaskId(null);
     }
@@ -217,8 +239,7 @@ export function TrainingPlanCard({
       </CardHeader>
       <CardContent className="space-y-3">
         {tasks.map((task) => {
-          const isCompleted =
-            task.rawStatus === "completed" || task.status === "已完成";
+          const isCompleted = getTaskCompleted(task);
           const isBusy = pendingTaskId === task.id;
           const isEvaluating = evaluatingTaskId === task.id;
           const isExpanded = expandedTaskId === task.id;

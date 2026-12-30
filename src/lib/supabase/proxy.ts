@@ -14,6 +14,13 @@ export async function updateSession(request: NextRequest) {
     return supabaseResponse;
   }
 
+  const hasAuthCookie = request.cookies
+    .getAll()
+    .some((cookie) => cookie.name.startsWith("sb-"));
+  if (!hasAuthCookie) {
+    return supabaseResponse;
+  }
+
   try {
     const supabase = createServerClient(getSupabaseUrl(), getSupabasePublishableKey(), {
       cookies: {

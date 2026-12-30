@@ -21,6 +21,7 @@ export type NotebookEntry = {
 
 export type NotebookData = {
   entries: NotebookEntry[];
+  latestReportId: string | null;
   summary: {
     total: number;
     redCount: number;
@@ -40,12 +41,31 @@ function formatDate(value: string) {
 export async function getNotebookData(userId: string): Promise<NotebookData> {
   const supabase = await createClient();
 
-  const { data: reports } = await supabase
-    .from("writing_reports")
-    .select("id,created_at,essays(id,topic_type,prompt)")
-    .eq("user_id", userId)
-    .eq("status", "completed")
-    .order("created_at", { ascending: false });
+  const [{ data: reports }, { data: previewItems }, { data: drillRows }] =
+    await Promise.all([
+      supabase
+        .from("writing_reports")
+        .select("id,created_at,essays(id,topic_type,prompt)")
+        .eq("user_id", userId)
+        .eq("status", "completed")
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("improvement_preview_items")
+        .select(
+          "id,report_id,item_type,original_text,ai_response,issue,category,explanation,why_it_works,practice_tip,created_at",
+        )
+        .eq("user_id", userId)
+        .in("item_type", ["red_sentence", "yellow_sentence"])
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("drill_tasks")
+        .select(
+          "id,report_id,title,focus_area,user_submission,ai_feedback,completed_at,created_at",
+        )
+        .eq("user_id", userId)
+        .not("user_submission", "is", null)
+        .order("created_at", { ascending: false }),
+    ]);
 
   const reportList = (reports ?? []) as Array<{
     id: string;
@@ -59,6 +79,7 @@ export async function getNotebookData(userId: string): Promise<NotebookData> {
   if (reportList.length === 0) {
     return {
       entries: [],
+      latestReportId: null,
       summary: {
         drillPassedCount: 0,
         redCount: 0,
@@ -68,7 +89,6 @@ export async function getNotebookData(userId: string): Promise<NotebookData> {
     };
   }
 
-  const reportIds = reportList.map((r) => r.id);
   const reportMetaMap = new Map<string, { essayTitle: string; createdAt: string }>();
 
   for (const report of reportList) {
@@ -83,35 +103,21 @@ export async function getNotebookData(userId: string): Promise<NotebookData> {
     });
   }
 
-  const [{ data: previewItems }, { data: drillRows }] = await Promise.all([
-    supabase
-      .from("improvement_preview_items")
-      .select(
-        "id,report_id,item_type,original_text,ai_response,issue,category,explanation,why_it_works,practice_tip,created_at",
-      )
-      .eq("user_id", userId)
-      .in("report_id", reportIds)
-      .in("item_type", ["red_sentence", "yellow_sentence"])
-      .order("created_at", { ascending: false }),
-    supabase
-      .from("drill_tasks")
-      .select("id,report_id,title,focus_area,user_submission,ai_feedback,completed_at,created_at")
-      .eq("user_id", userId)
-      .in("report_id", reportIds)
-      .not("user_submission", "is", null)
-      .order("created_at", { ascending: false }),
-  ]);
-
   const entries: NotebookEntry[] = [];
 
   for (const item of previewItems ?? []) {
+    const reportId = item.report_id as string;
+    if (!reportMetaMap.has(reportId)) {
+      continue;
+    }
+
     const original = (item.original_text as string | null)?.trim();
     const improved = (item.ai_response as string | null)?.trim();
     if (!original || !improved) {
       continue;
     }
 
-    const meta = reportMetaMap.get(item.report_id as string);
+    const meta = reportMetaMap.get(reportId);
     const isRed = item.item_type === "red_sentence";
 
     entries.push({
@@ -127,12 +133,17 @@ export async function getNotebookData(userId: string): Promise<NotebookData> {
       issue: (item.issue as string | null)?.trim() || (isRed ? "准确性修正" : "表达升级"),
       original,
       practiceTip: (item.practice_tip as string | null)?.trim() ?? null,
-      reportId: item.report_id as string,
+      reportId,
       type: isRed ? "red" : "yellow",
     });
   }
 
   for (const drill of drillRows ?? []) {
+    const reportId = drill.report_id as string;
+    if (!reportMetaMap.has(reportId)) {
+      continue;
+    }
+
     const feedback = drill.ai_feedback as {
       passed?: boolean;
       score?: number;
@@ -144,7 +155,7 @@ export async function getNotebookData(userId: string): Promise<NotebookData> {
       continue;
     }
 
-    const meta = reportMetaMap.get(drill.report_id as string);
+    const meta = reportMetaMap.get(reportId);
     entries.push({
       category: normalizeCriterionName((drill.focus_area as string | null) ?? ""),
       createdAt: meta?.createdAt ?? formatDate(drill.created_at as string),
@@ -155,7 +166,7 @@ export async function getNotebookData(userId: string): Promise<NotebookData> {
       issue: (drill.title as string | null)?.trim() || "互动改写通过",
       original: feedback.original_sentence?.trim() || "（来自互动改句练习）",
       practiceTip: null,
-      reportId: drill.report_id as string,
+      reportId,
       type: "drill_passed",
     });
   }
@@ -166,6 +177,7 @@ export async function getNotebookData(userId: string): Promise<NotebookData> {
 
   return {
     entries,
+    latestReportId: reportList[0]?.id ?? null,
     summary: {
       drillPassedCount,
       redCount,

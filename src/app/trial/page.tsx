@@ -20,7 +20,7 @@ export default async function TrialPage() {
   );
 
   return (
-    <AppShell>
+    <AppShell initialIsAuthed={false} latestReportHref="/report/demo">
       <TrialWriteForm hasUsedTrial={hasUsedTrial} />
     </AppShell>
   );

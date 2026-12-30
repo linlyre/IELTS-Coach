@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,15 +11,16 @@ import { Textarea } from "@/components/ui/textarea";
 export function ReflectionNoteCard({
   disabled,
   initialNote,
+  onSaved,
   questions,
   reflectionId,
 }: {
   disabled: boolean;
   initialNote: string;
+  onSaved?: (completed: boolean) => void;
   questions: string[];
   reflectionId: string | null;
 }) {
-  const router = useRouter();
   const [note, setNote] = useState(initialNote);
   const [isSaving, setIsSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -54,7 +54,7 @@ export function ReflectionNoteCard({
 
       setMessageType("success");
       setMessage("反思已保存。");
-      router.refresh();
+      onSaved?.(note.trim().length > 0);
     } finally {
       setIsSaving(false);
     }

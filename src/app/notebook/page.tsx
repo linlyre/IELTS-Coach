@@ -11,7 +11,12 @@ export default async function NotebookPage() {
   const data = await getNotebookData(userId);
 
   return (
-    <AppShell>
+    <AppShell
+      initialIsAuthed={true}
+      latestReportHref={
+        data.latestReportId ? `/report/${data.latestReportId}` : "/report/demo"
+      }
+    >
       <PageHeading
         description="跨篇汇总所有标红错题、标黄升级句和互动通过佳句，支持考前碎片时间闪卡自测。"
         title="个人句型与错题本"

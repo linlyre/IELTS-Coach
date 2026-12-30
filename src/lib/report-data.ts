@@ -243,43 +243,36 @@ export async function getWritingReportView(reportId: string) {
   }
 
   const supabase = await createClient();
-  const { data: report } = await supabase
-    .from("writing_reports")
-    .select(
-      [
-        "id",
-        "essay_id",
-        "status",
-        "coach_summary",
-        "diagnostic_band",
-        "target_band",
-        "word_count",
-        "biggest_gap",
-        "priority_fix",
-        "next_practice_suggestion",
-        "criteria",
-        "ai_json",
-        "error_message",
-        "created_at",
-        "essays(id,prompt,essay_text,task_type,word_count,parent_essay_id,created_at)",
-      ].join(","),
-    )
-    .eq("id", reportId)
-    .maybeSingle();
-
-  if (!report) {
-    return null;
-  }
-
-  const reportRow = report as unknown as ReportRow;
-  const essay = getEssay(reportRow);
-
   const [
+    { data: report },
     { data: weaknessTags },
     { data: previewItems },
     { data: reflection },
     { data: drillTasks },
   ] = await Promise.all([
+    supabase
+      .from("writing_reports")
+      .select(
+        [
+          "id",
+          "essay_id",
+          "status",
+          "coach_summary",
+          "diagnostic_band",
+          "target_band",
+          "word_count",
+          "biggest_gap",
+          "priority_fix",
+          "next_practice_suggestion",
+          "criteria",
+          "ai_json",
+          "error_message",
+          "created_at",
+          "essays(id,prompt,essay_text,task_type,word_count,parent_essay_id,created_at)",
+        ].join(","),
+      )
+      .eq("id", reportId)
+      .maybeSingle(),
     supabase.from("weakness_tags").select("category,tag").eq("report_id", reportId),
     supabase
       .from("improvement_preview_items")
@@ -301,6 +294,13 @@ export async function getWritingReportView(reportId: string) {
       .eq("report_id", reportId)
       .order("created_at", { ascending: true }),
   ]);
+
+  if (!report) {
+    return null;
+  }
+
+  const reportRow = report as unknown as ReportRow;
+  const essay = getEssay(reportRow);
 
   const items = (previewItems ?? []) as PreviewItemRow[];
   const reflectionRow = reflection as ReflectionRow | null;

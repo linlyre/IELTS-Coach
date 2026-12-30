@@ -30,9 +30,14 @@ export default async function ImprovementPreviewPage({
     notFound();
   }
 
+  const shellProps =
+    id === "demo"
+      ? {}
+      : { initialIsAuthed: true, latestReportHref: `/report/${id}` };
+
   if (writingReport.status !== "completed") {
     return (
-      <AppShell>
+      <AppShell {...shellProps}>
         <PageHeading
           action={
             <Link href={`/report/${writingReport.reportId}`}>
@@ -61,7 +66,7 @@ export default async function ImprovementPreviewPage({
   }
 
   return (
-    <AppShell>
+    <AppShell {...shellProps}>
       <PageHeading
         action={
           <div className="flex flex-wrap items-center gap-2">

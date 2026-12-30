@@ -1,3 +1,5 @@
+import { cache } from "react";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
@@ -12,7 +14,16 @@ export type UserProfile = {
   onboarding_completed: boolean;
 };
 
-export async function getCurrentUserId() {
+export const getCurrentUserId = cache(async () => {
+  const cookieStore = await cookies();
+  const hasAuthCookie = cookieStore
+    .getAll()
+    .some((cookie) => cookie.name.startsWith("sb-"));
+
+  if (!hasAuthCookie) {
+    return null;
+  }
+
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getClaims();
 
@@ -21,7 +32,7 @@ export async function getCurrentUserId() {
   }
 
   return data.claims.sub;
-}
+});
 
 export async function requireUserId(next = "/write") {
   const userId = await getCurrentUserId();
@@ -33,7 +44,7 @@ export async function requireUserId(next = "/write") {
   return userId;
 }
 
-export async function getUserProfile(userId: string) {
+export const getUserProfile = cache(async (userId: string) => {
   const supabase = await createClient();
   const { data } = await supabase
     .from("user_profiles")
@@ -44,7 +55,22 @@ export async function getUserProfile(userId: string) {
     .maybeSingle();
 
   return (data as UserProfile | null) ?? null;
-}
+});
+
+export const getLatestReportHref = cache(
+  async (userId: string): Promise<string> => {
+    const supabase = await createClient();
+    const { data: latestReport } = await supabase
+      .from("writing_reports")
+      .select("id")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    return latestReport?.id ? `/report/${latestReport.id}` : "/report/demo";
+  },
+);
 
 export async function requireOnboardedUser(next = "/write") {
   const userId = await requireUserId(next);

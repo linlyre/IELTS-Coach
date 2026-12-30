@@ -16,74 +16,6 @@ type BuildWritingCoachPromptInput = {
   coachMemoryContext?: string;
 };
 
-const jsonContract = {
-  coach_summary: "中文训练诊断总结",
-  diagnostic_band: 7.0,
-  target_band: 7.0,
-  word_count: 285,
-  biggest_gap: "Lexical Resource",
-  priority_fix: "中文优先改进项",
-  next_practice_suggestion: "中文下一次练习建议",
-  criteria: {
-    task_response: { score: 7.0, comment: "中文解释" },
-    coherence_cohesion: { score: 7.0, comment: "中文解释" },
-    lexical_resource: { score: 7.0, comment: "中文解释" },
-    grammar_range_accuracy: { score: 7.0, comment: "中文解释" },
-  },
-  weakness_tags: [
-    {
-      category: "Lexical Resource",
-      tag: "用词偏口语化",
-      severity: "high",
-      explanation: "中文解释",
-      evidence: "必须来自用户原文",
-    },
-  ],
-  improvement_preview: {
-    red_sentences: [
-      {
-        original: "必须来自用户原文",
-        ai_answer: "英文修正句",
-        issue_type: "grammar error",
-        category: "Grammar Range & Accuracy",
-        explanation: "中文解释",
-      },
-    ],
-    yellow_sentences: [
-      {
-        original: "必须来自用户原文",
-        ai_improvement: "英文改进句",
-        issue_type: "vague expression",
-        category: "Lexical Resource",
-        why_it_works: "中文解释",
-        practice_tip: "中文练习提示",
-      },
-    ],
-    criteria_advice: [
-      {
-        category: "Task Response",
-        evaluation: "中文评价",
-        evidence: "必须来自用户原文",
-        next_step: "中文下一步",
-      },
-    ],
-  },
-  reflection_questions: ["中文反思问题 1", "中文反思问题 2"],
-  training_plan: [
-    {
-      title: "中文训练标题",
-      description: "中文训练说明",
-      estimated_minutes: 10,
-      focus_area: "Lexical Resource",
-    },
-  ],
-  coach_memory: {
-    weakness_pattern: "中文弱项模式",
-    suggested_strategy: "中文策略",
-  },
-  disclaimer: "This is AI-generated training feedback, not an official IELTS score.",
-};
-
 let writingSkillReference: string | undefined;
 
 function loadWritingSkillReference() {
@@ -159,8 +91,13 @@ export function buildWritingCoachPrompt({
     "- training_plan 必须刚好 3 个任务。",
     "- disclaimer 必须包含非官方 IELTS 分数说明。",
     "",
-    "严格按此 JSON 形状返回，下方数字只是示例：",
-    JSON.stringify(jsonContract, null, 2),
+    "JSON 顶层键名（由 responseSchema 约束，此处仅说明语义）：",
+    "- coach_summary, priority_fix, next_practice_suggestion, disclaimer（英文非官方声明）",
+    "- diagnostic_band, target_band, word_count, biggest_gap",
+    "- criteria.{task_response,coherence_cohesion,lexical_resource,grammar_range_accuracy}: {score, comment}",
+    "- weakness_tags[]: {category, tag, severity, explanation, evidence}",
+    "- improvement_preview.{red_sentences[{original,ai_answer,issue_type,category,explanation}], yellow_sentences[{original,ai_improvement,issue_type,category,why_it_works,practice_tip}], criteria_advice[{category,evaluation,evidence,next_step}]}",
+    "- reflection_questions[], training_plan[{title,description,estimated_minutes,focus_area}], coach_memory.{weakness_pattern,suggested_strategy}",
   ].join("\n");
 
   return {

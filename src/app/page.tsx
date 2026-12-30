@@ -24,7 +24,10 @@ export default async function HomePage() {
   }
 
   return (
-    <AppShell>
+    <AppShell
+      initialIsAuthed={isAuthed}
+      latestReportHref={isAuthed ? undefined : "/report/demo"}
+    >
       <section className="mx-auto max-w-5xl text-center">
         <p className="mb-4 text-sm font-semibold text-[#2F6B45]">
           IELTS Writing Growth Coach

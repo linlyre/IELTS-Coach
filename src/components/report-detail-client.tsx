@@ -77,11 +77,23 @@ export function ReportDetailClient(props: ReportDetailProps) {
     "overview",
   );
   const [promptExpanded, setPromptExpanded] = useState(false);
+  const [drillStatusOverrides, setDrillStatusOverrides] = useState<
+    Record<string, "pending" | "completed">
+  >({});
+  const [reflectionCompletedOverride, setReflectionCompletedOverride] = useState<
+    boolean | null
+  >(null);
 
-  const pendingDrillsCount = props.trainingPlan.filter(
-    (task) => task.rawStatus !== "completed" && task.status !== "已完成",
-  ).length;
-  const todoCount = pendingDrillsCount + (props.reflectionCompleted ? 0 : 1);
+  const pendingDrillsCount = props.trainingPlan.filter((task) => {
+    const override = drillStatusOverrides[task.id];
+    if (override) {
+      return override !== "completed";
+    }
+    return task.rawStatus !== "completed" && task.status !== "已完成";
+  }).length;
+  const isReflectionCompleted =
+    reflectionCompletedOverride ?? props.reflectionCompleted;
+  const todoCount = pendingDrillsCount + (isReflectionCompleted ? 0 : 1);
 
   useEffect(() => {
     function syncHashTab() {
@@ -343,12 +355,16 @@ export function ReportDetailClient(props: ReportDetailProps) {
           <ReflectionNoteCard
             disabled={props.isDemo}
             initialNote={props.reflectionNote}
+            onSaved={(completed) => setReflectionCompletedOverride(completed)}
             questions={props.reflectionQuestions}
             reflectionId={props.reflectionNoteId}
           />
           <TrainingPlanCard
             demoPreviewMode={props.isDemo}
             disabled={props.isDemo}
+            onStatusChange={(taskId, status) =>
+              setDrillStatusOverrides((prev) => ({ ...prev, [taskId]: status }))
+            }
             practiceSentences={props.practiceSentences}
             tasks={props.trainingPlan}
           />

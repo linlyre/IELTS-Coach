@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { getUserProfile, requireUserId } from "@/lib/auth";
+import { getLatestReportHref, getUserProfile, requireUserId } from "@/lib/auth";
 import { userProfile } from "@/lib/mock-data";
 import {
   CURRENT_LEVEL_OPTIONS,
@@ -26,10 +26,13 @@ export const dynamic = "force-dynamic";
 export default async function SettingsPage({ searchParams }: SettingsPageProps) {
   const params = await searchParams;
   const userId = await requireUserId("/settings");
-  const profile = await getUserProfile(userId);
+  const [profile, latestReportHref] = await Promise.all([
+    getUserProfile(userId),
+    getLatestReportHref(userId),
+  ]);
 
   return (
-    <AppShell>
+    <AppShell initialIsAuthed={true} latestReportHref={latestReportHref}>
       <PageHeading
         description="管理目标分、考试日期和隐私说明。"
         title="设置"

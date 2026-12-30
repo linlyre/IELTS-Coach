@@ -1,13 +1,34 @@
 "use client";
 
-import { useState } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
+const EssayRowDeleteContext = createContext<{
+  markDeleting: (deleting: boolean) => void;
+} | null>(null);
+
+export function DeletableEssayRow({ children }: { children: ReactNode }) {
+  const [isHidden, setIsHidden] = useState(false);
+
+  if (isHidden) {
+    return null;
+  }
+
+  return (
+    <EssayRowDeleteContext.Provider value={{ markDeleting: setIsHidden }}>
+      <tr className="border-t border-[#E9EEE8] transition-opacity">
+        {children}
+      </tr>
+    </EssayRowDeleteContext.Provider>
+  );
+}
+
 export function DeleteEssayButton({ essayId }: { essayId: string }) {
   const router = useRouter();
+  const rowContext = useContext(EssayRowDeleteContext);
   const [isDeleting, setIsDeleting] = useState(false);
 
   async function deleteEssay() {
@@ -18,6 +39,7 @@ export function DeleteEssayButton({ essayId }: { essayId: string }) {
     }
 
     setIsDeleting(true);
+    rowContext?.markDeleting(true);
 
     try {
       const response = await fetch(`/api/essays/${essayId}`, {
@@ -25,11 +47,15 @@ export function DeleteEssayButton({ essayId }: { essayId: string }) {
       });
 
       if (!response.ok) {
+        rowContext?.markDeleting(false);
         window.alert("删除失败，请稍后重试。");
         return;
       }
 
       router.refresh();
+    } catch {
+      rowContext?.markDeleting(false);
+      window.alert("网络异常，删除失败，请稍后重试。");
     } finally {
       setIsDeleting(false);
     }

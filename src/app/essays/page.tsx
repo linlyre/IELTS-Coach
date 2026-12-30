@@ -3,7 +3,10 @@ import { FileText, Filter, Search } from "lucide-react";
 
 import { AppShell } from "@/components/app-shell";
 import { BandTrendChart } from "@/components/charts";
-import { DeleteEssayButton } from "@/components/delete-essay-button";
+import {
+  DeletableEssayRow,
+  DeleteEssayButton,
+} from "@/components/delete-essay-button";
 import { PageHeading } from "@/components/page-heading";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -59,7 +62,14 @@ export default async function EssaysPage({ searchParams }: EssaysPageProps) {
   };
 
   return (
-    <AppShell>
+    <AppShell
+      initialIsAuthed={true}
+      latestReportHref={
+        essayLibraryData.latestReportId
+          ? `/report/${essayLibraryData.latestReportId}`
+          : "/report/demo"
+      }
+    >
       <PageHeading
         description="集中管理你的作文，追踪反馈、发现短板，稳步提升写作成绩。"
         title="作文档案"
@@ -193,7 +203,7 @@ export default async function EssaysPage({ searchParams }: EssaysPageProps) {
                 </thead>
                 <tbody className="bg-white">
                   {essayLibraryData.records.map((essay) => (
-                    <tr className="border-t border-[#E9EEE8]" key={essay.id}>
+                    <DeletableEssayRow key={essay.id}>
                       <td className="min-w-0 px-4 py-4 align-middle">
                         <div className="flex items-center gap-2">
                           <p className="truncate font-medium text-[#102014]">
@@ -262,7 +272,7 @@ export default async function EssaysPage({ searchParams }: EssaysPageProps) {
                           <DeleteEssayButton essayId={essay.id} />
                         </div>
                       </td>
-                    </tr>
+                    </DeletableEssayRow>
                   ))}
                 </tbody>
               </table>

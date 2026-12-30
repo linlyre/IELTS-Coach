@@ -414,8 +414,44 @@ export async function getDashboardData({
   profile: UserProfile;
   userId: string;
 }) {
-  const { drills, essays, reports } = await fetchLearningRows(userId);
   const supabase = await createClient();
+  const [
+    { data: essaysData },
+    { data: reportsData },
+    { data: drillsData },
+    { data: weaknessTagsData },
+    { data: previewItemsData },
+  ] = await Promise.all([
+    supabase
+      .from("essays")
+      .select(
+        "id,prompt,topic_type,task_type,word_count,parent_essay_id,status,created_at",
+      )
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("writing_reports")
+      .select(
+        "id,essay_id,status,diagnostic_band,biggest_gap,criteria,ai_json,created_at",
+      )
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false }),
+    supabase.from("drill_tasks").select("report_id,status").eq("user_id", userId),
+    supabase
+      .from("weakness_tags")
+      .select("report_id,category,tag,severity")
+      .eq("user_id", userId),
+    supabase
+      .from("improvement_preview_items")
+      .select("report_id")
+      .eq("user_id", userId)
+      .in("item_type", ["red_sentence", "yellow_sentence"]),
+  ]);
+
+  const drills = (drillsData ?? []) as DrillRow[];
+  const essays = (essaysData ?? []) as unknown as EssayRow[];
+  const reports = (reportsData ?? []) as unknown as ReportRow[];
+
   const completedReports = reports
     .filter(
       (report) =>
@@ -424,25 +460,14 @@ export async function getDashboardData({
     .sort(
       (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
     );
-  const reportIds = completedReports.map((report) => report.id);
-  const [{ data: weaknessTags }, { count: savedSentenceCount }] =
-    reportIds.length > 0
-      ? await Promise.all([
-          supabase
-            .from("weakness_tags")
-            .select("report_id,category,tag,severity")
-            .in("report_id", reportIds),
-          supabase
-            .from("improvement_preview_items")
-            .select("id", { count: "exact", head: true })
-            .eq("user_id", userId)
-            .in("report_id", reportIds)
-            .in("item_type", ["red_sentence", "yellow_sentence"]),
-        ])
-      : [{ data: [] }, { count: 0 }];
-  const weaknessTagRows = (weaknessTags ?? []) as Array<
-    WeaknessTagRow & { report_id?: string }
-  >;
+  const completedReportIdSet = new Set(completedReports.map((report) => report.id));
+  const weaknessTagRows = (
+    (weaknessTagsData ?? []) as Array<WeaknessTagRow & { report_id?: string }>
+  ).filter((row) => Boolean(row.report_id && completedReportIdSet.has(row.report_id)));
+  const savedSentenceCount = (
+    (previewItemsData ?? []) as Array<{ report_id?: string }>
+  ).filter((row) => Boolean(row.report_id && completedReportIdSet.has(row.report_id)))
+    .length;
   const criteriaAverage = getCriteriaAverage(
     completedReports,
     Number(profile.target_band),
@@ -613,6 +638,7 @@ export async function getDashboardData({
       days: daysUntilExam,
       targetDate: profile.exam_date ?? "未设置",
     },
+    latestReportId: completedReports.at(-1)?.id ?? reports[0]?.id ?? null,
     metricCards: [
       {
         detail:
