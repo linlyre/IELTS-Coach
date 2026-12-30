@@ -1,6 +1,5 @@
 import "server-only";
 
-import { TARGET_BAND_OPTIONS } from "@/lib/profile-options";
 import { CANONICAL_CRITERIA } from "@/lib/weakness-taxonomy";
 
 type ChatMessage = {
@@ -66,32 +65,43 @@ const CRITERION_SCHEMA = {
 const WRITING_REPORT_RESPONSE_SCHEMA = {
   type: "OBJECT",
   properties: {
-    coach_summary: { type: "STRING" },
-    diagnostic_band: { type: "NUMBER" },
-    target_band: {
-      type: "NUMBER",
-      enum: [...TARGET_BAND_OPTIONS],
-    },
-    word_count: { type: "INTEGER" },
-    biggest_gap: {
-      type: "STRING",
-      enum: [...CANONICAL_CRITERIA],
-    },
-    priority_fix: { type: "STRING" },
-    next_practice_suggestion: { type: "STRING" },
-    criteria: {
+    rubric_audit: {
       type: "OBJECT",
       properties: {
-        task_response: CRITERION_SCHEMA,
-        coherence_cohesion: CRITERION_SCHEMA,
-        lexical_resource: CRITERION_SCHEMA,
-        grammar_range_accuracy: CRITERION_SCHEMA,
+        question_type: { type: "STRING" },
+        prompt_parts: {
+          type: "ARRAY",
+          items: { type: "STRING" },
+        },
+        coverage_verdict: {
+          type: "STRING",
+          enum: ["full", "partial", "off_topic"],
+        },
+        position_consistency: {
+          type: "STRING",
+          enum: ["clear_throughout", "mostly_clear", "unclear_or_shifting"],
+        },
+        error_density: {
+          type: "STRING",
+          enum: [
+            "rare",
+            "occasional",
+            "frequent_non_impeding",
+            "frequent_impeding",
+          ],
+        },
+        gating_caps_triggered: {
+          type: "ARRAY",
+          items: { type: "STRING" },
+        },
       },
       required: [
-        "task_response",
-        "coherence_cohesion",
-        "lexical_resource",
-        "grammar_range_accuracy",
+        "question_type",
+        "prompt_parts",
+        "coverage_verdict",
+        "position_consistency",
+        "error_density",
+        "gating_caps_triggered",
       ],
     },
     weakness_tags: {
@@ -163,6 +173,31 @@ const WRITING_REPORT_RESPONSE_SCHEMA = {
       },
       required: ["red_sentences", "yellow_sentences", "criteria_advice"],
     },
+    criteria: {
+      type: "OBJECT",
+      properties: {
+        task_response: CRITERION_SCHEMA,
+        coherence_cohesion: CRITERION_SCHEMA,
+        lexical_resource: CRITERION_SCHEMA,
+        grammar_range_accuracy: CRITERION_SCHEMA,
+      },
+      required: [
+        "task_response",
+        "coherence_cohesion",
+        "lexical_resource",
+        "grammar_range_accuracy",
+      ],
+    },
+    diagnostic_band: { type: "NUMBER" },
+    target_band: { type: "NUMBER" },
+    word_count: { type: "INTEGER" },
+    biggest_gap: {
+      type: "STRING",
+      enum: [...CANONICAL_CRITERIA],
+    },
+    priority_fix: { type: "STRING" },
+    coach_summary: { type: "STRING" },
+    next_practice_suggestion: { type: "STRING" },
     reflection_questions: {
       type: "ARRAY",
       items: { type: "STRING" },
@@ -190,17 +225,35 @@ const WRITING_REPORT_RESPONSE_SCHEMA = {
     },
     disclaimer: { type: "STRING" },
   },
-  required: [
-    "coach_summary",
+  propertyOrdering: [
+    "rubric_audit",
+    "weakness_tags",
+    "improvement_preview",
+    "criteria",
     "diagnostic_band",
     "target_band",
     "word_count",
     "biggest_gap",
     "priority_fix",
+    "coach_summary",
     "next_practice_suggestion",
-    "criteria",
+    "reflection_questions",
+    "training_plan",
+    "coach_memory",
+    "disclaimer",
+  ],
+  required: [
+    "rubric_audit",
     "weakness_tags",
     "improvement_preview",
+    "criteria",
+    "diagnostic_band",
+    "target_band",
+    "word_count",
+    "biggest_gap",
+    "priority_fix",
+    "coach_summary",
+    "next_practice_suggestion",
     "reflection_questions",
     "training_plan",
     "coach_memory",

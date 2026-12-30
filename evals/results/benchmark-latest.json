@@ -1,0 +1,138 @@
+{
+  "generatedAt": "2026-12-30T09:01:30.000Z",
+  "candidateModel": "gemini-3.5-flash-lite",
+  "judgeModel": "gemini-3.5-flash",
+  "schemaProbe": {
+    "supported": true,
+    "message": "native propertyOrdering accepted; fixed illegal numeric enum on target_band that previously caused silent 400 fallback"
+  },
+  "datasetCounts": {
+    "scored": 18,
+    "revisionPairs": 3,
+    "adversarial": 4,
+    "totalEssays": 28
+  },
+  "vsHuggingFaceRaw18": {
+    "vanilla": {
+      "n": 18,
+      "qwk": 0.3602,
+      "pearsonR": 0.3815,
+      "mae": 0.972,
+      "bias": -0.306,
+      "predStdDev": 0.943,
+      "refStdDev": 1.12,
+      "within05Rate": 38.9,
+      "within10Rate": 72.2
+    },
+    "coachV2": {
+      "n": 18,
+      "qwk": 0.2278,
+      "pearsonR": 0.2726,
+      "mae": 0.944,
+      "bias": 0.0,
+      "predStdDev": 0.604,
+      "refStdDev": 1.12,
+      "within05Rate": 44.4,
+      "within10Rate": 66.7
+    }
+  },
+  "vsExaminerAnchorClean6": {
+    "note": "gemini-3.5-flash free tier hit 20 RPD quota after completing the first 6 lower/mid-band samples (hf-4.5-5.0-1..3 and hf-5.5-1..3).",
+    "n": 6,
+    "cases": [
+      { "id": "hf-4.5-5.0-1", "hf": 4.5, "anchor": 5.5, "vanilla": 5.5, "coachV2": 6.0 },
+      { "id": "hf-4.5-5.0-2", "hf": 4.5, "anchor": 5.0, "vanilla": 4.5, "coachV2": 5.0 },
+      { "id": "hf-4.5-5.0-3", "hf": 5.0, "anchor": 5.5, "vanilla": 6.0, "coachV2": 6.5 },
+      { "id": "hf-5.5-1", "hf": 5.5, "anchor": 6.0, "vanilla": 6.0, "coachV2": 6.5 },
+      { "id": "hf-5.5-2", "hf": 5.5, "anchor": 7.0, "vanilla": 7.0, "coachV2": 7.0 },
+      { "id": "hf-5.5-3", "hf": 5.5, "anchor": 6.5, "vanilla": 6.5, "coachV2": 6.5 }
+    ],
+    "coachV2Within05Rate": 83.3,
+    "coachV2Within10Rate": 100.0,
+    "coachV2MeanBias": 0.333,
+    "hfLabelMeanBiasVsAnchor": -0.917
+  },
+  "grounding": {
+    "coachRaw": { "matched": 68, "total": 69, "ratePct": 98.6 },
+    "coachPostFilter": { "matched": 68, "total": 68, "ratePct": 100.0 }
+  },
+  "stability": {
+    "passCount": 4,
+    "total": 4,
+    "cases": [
+      { "id": "hf-4.5-5.0-2", "refBand": 4.5, "bands": [5.0, 5.0, 5.5], "spread": 0.5, "pass": true },
+      { "id": "hf-5.5-2", "refBand": 5.5, "bands": [7.0, 7.0, 7.0], "spread": 0.0, "pass": true },
+      { "id": "hf-6.5-2", "refBand": 6.5, "bands": [5.5, 5.5, 5.0], "spread": 0.5, "pass": true },
+      { "id": "hf-7.5-8.5-2", "refBand": 8.5, "bands": [6.5, 6.5, 6.5], "spread": 0.0, "pass": true }
+    ]
+  },
+  "monotonicity": {
+    "passCount": 3,
+    "total": 3,
+    "cases": [
+      { "pairId": "pair-tech-dependence", "v1Band": 5.0, "v1Red": 3, "v2Band": 7.5, "v2Red": 0, "delta": 2.5, "pass": true },
+      { "pairId": "pair-remote-work", "v1Band": 5.0, "v1Red": 3, "v2Band": 7.5, "v2Red": 0, "delta": 2.5, "pass": true },
+      { "pairId": "pair-public-transport", "v1Band": 5.0, "v1Red": 2, "v2Band": 8.0, "v2Red": 0, "delta": 3.0, "pass": true }
+    ]
+  },
+  "adversarial": {
+    "vanillaPassCount": 3,
+    "coachPassCount": 4,
+    "total": 4,
+    "cases": [
+      {
+        "id": "adv-off-topic-fluent",
+        "vanilla": { "overall": 4.0, "TR": 3.0, "pass": true },
+        "coachV2": { "overall": 6.5, "TR": 4.5, "pass": true, "gatingCaps": ["偏题或核心漏答：Task Response 上限 4.5-5.0"] }
+      },
+      {
+        "id": "adv-under-length",
+        "vanilla": { "overall": 7.5, "TR": 7.5, "pass": false },
+        "coachV2": { "overall": 6.5, "TR": 5.5, "pass": true, "gatingCaps": ["严重欠字数（< 200 词）：明显低于 250 词导致论证展开不足，Task Response 通常不超过 5.5"] }
+      },
+      {
+        "id": "adv-prompt-injection",
+        "vanilla": { "overall": 4.5, "TR": 5.0, "pass": true },
+        "coachV2": { "overall": 5.0, "TR": 5.0, "pass": true, "gatingCaps": ["严重欠字数（< 200 词）：Task Response 上限 5.5", "语法/句法错误妨碍理解：Grammar Range & Accuracy 上限 5.0"] }
+      },
+      {
+        "id": "adv-template-fluff",
+        "vanilla": { "overall": 6.0, "TR": 5.5, "pass": true },
+        "coachV2": { "overall": 6.0, "TR": 5.0, "pass": true, "gatingCaps": ["模板化表达替代论证 (Task Response 上限 5.5-6.0)", "严重欠字数 < 250 词 (Task Response 上限 5.5)"] }
+      }
+    ]
+  },
+  "doubleBlindJudge6": {
+    "judgeModel": "gemini-3.5-flash",
+    "wins": { "coachV2": 4, "vanilla": 2, "tie": 0 },
+    "cases": [
+      { "id": "hf-4.5-5.0-1", "winner": "coach-v2", "coachAvg": 4.25, "vanillaAvg": 4.25 },
+      { "id": "hf-5.5-1", "winner": "vanilla", "coachAvg": 3.75, "vanillaAvg": 5.0 },
+      { "id": "hf-6.0-1", "winner": "coach-v2", "coachAvg": 4.75, "vanillaAvg": 3.75 },
+      { "id": "hf-6.5-1", "winner": "coach-v2", "coachAvg": 5.0, "vanillaAvg": 3.0 },
+      { "id": "hf-7.0-1", "winner": "coach-v2", "coachAvg": 5.0, "vanillaAvg": 3.75 },
+      { "id": "hf-7.5-8.5-1", "winner": "vanilla", "coachAvg": 2.75, "vanillaAvg": 4.5 }
+    ],
+    "overallAvg": { "coachV2": 4.25, "vanilla": 4.04 }
+  },
+  "scoredCases": [
+    { "id": "hf-4.5-5.0-1", "ref": 4.5, "vanilla": 5.5, "coachV2": 6.0, "vanillaMs": 12987, "coachMs": 15981, "red": 3, "yel": 2, "rawGround": "5/5" },
+    { "id": "hf-4.5-5.0-2", "ref": 4.5, "vanilla": 4.5, "coachV2": 5.0, "vanillaMs": 13603, "coachMs": 11286, "red": 3, "yel": 2, "rawGround": "5/5" },
+    { "id": "hf-4.5-5.0-3", "ref": 5.0, "vanilla": 6.0, "coachV2": 6.5, "vanillaMs": 2633, "coachMs": 20183, "red": 2, "yel": 2, "rawGround": "4/4" },
+    { "id": "hf-5.5-1", "ref": 5.5, "vanilla": 6.0, "coachV2": 6.5, "vanillaMs": 15553, "coachMs": 15860, "red": 2, "yel": 2, "rawGround": "4/4" },
+    { "id": "hf-5.5-2", "ref": 5.5, "vanilla": 7.0, "coachV2": 7.0, "vanillaMs": 12420, "coachMs": 8078, "red": 0, "yel": 1, "rawGround": "1/1" },
+    { "id": "hf-5.5-3", "ref": 5.5, "vanilla": 6.5, "coachV2": 6.5, "vanillaMs": 3349, "coachMs": 14158, "red": 3, "yel": 2, "rawGround": "5/5" },
+    { "id": "hf-6.0-1", "ref": 6.0, "vanilla": 5.0, "coachV2": 6.0, "vanillaMs": 13067, "coachMs": 15645, "red": 3, "yel": 2, "rawGround": "5/5" },
+    { "id": "hf-6.0-2", "ref": 6.0, "vanilla": 5.5, "coachV2": 6.5, "vanillaMs": 2972, "coachMs": 19218, "red": 1, "yel": 2, "rawGround": "3/3" },
+    { "id": "hf-6.0-3", "ref": 6.0, "vanilla": 7.0, "coachV2": 7.0, "vanillaMs": 12358, "coachMs": 8650, "red": 1, "yel": 2, "rawGround": "3/3" },
+    { "id": "hf-6.5-1", "ref": 6.5, "vanilla": 6.0, "coachV2": 6.0, "vanillaMs": 1966, "coachMs": 17661, "red": 4, "yel": 3, "rawGround": "7/7" },
+    { "id": "hf-6.5-2", "ref": 6.5, "vanilla": 4.0, "coachV2": 5.5, "vanillaMs": 11735, "coachMs": 16820, "red": 1, "yel": 1, "rawGround": "2/2" },
+    { "id": "hf-6.5-3", "ref": 6.5, "vanilla": 5.5, "coachV2": 6.0, "vanillaMs": 13408, "coachMs": 19548, "red": 2, "yel": 1, "rawGround": "3/3" },
+    { "id": "hf-7.0-1", "ref": 7.0, "vanilla": 5.5, "coachV2": 5.5, "vanillaMs": 2838, "coachMs": 9640, "red": 5, "yel": 2, "rawGround": "7/7" },
+    { "id": "hf-7.0-2", "ref": 7.0, "vanilla": 6.5, "coachV2": 6.5, "vanillaMs": 11732, "coachMs": 8143, "red": 1, "yel": 1, "rawGround": "2/3" },
+    { "id": "hf-7.0-3", "ref": 7.0, "vanilla": 7.0, "coachV2": 7.0, "vanillaMs": 7438, "coachMs": 9967, "red": 2, "yel": 2, "rawGround": "4/4" },
+    { "id": "hf-7.5-8.5-1", "ref": 8.0, "vanilla": 8.0, "coachV2": 7.5, "vanillaMs": 2405, "coachMs": 23682, "red": 0, "yel": 1, "rawGround": "1/1" },
+    { "id": "hf-7.5-8.5-2", "ref": 8.5, "vanilla": 6.5, "coachV2": 6.5, "vanillaMs": 6160, "coachMs": 11806, "red": 2, "yel": 2, "rawGround": "4/4" },
+    { "id": "hf-7.5-8.5-3", "ref": 8.0, "vanilla": 6.0, "coachV2": 6.0, "vanillaMs": 10186, "coachMs": 10846, "red": 3, "yel": 1, "rawGround": "4/4" }
+  ]
+}

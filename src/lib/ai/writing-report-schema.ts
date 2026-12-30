@@ -45,7 +45,26 @@ const criterionSchema = z.object({
   comment: nonEmptyStringSchema,
 });
 
+export const rubricAuditSchema = z.object({
+  question_type: nonEmptyStringSchema,
+  prompt_parts: z.array(nonEmptyStringSchema).min(1),
+  coverage_verdict: z.enum(["full", "partial", "off_topic"]),
+  position_consistency: z.enum([
+    "clear_throughout",
+    "mostly_clear",
+    "unclear_or_shifting",
+  ]),
+  error_density: z.enum([
+    "rare",
+    "occasional",
+    "frequent_non_impeding",
+    "frequent_impeding",
+  ]),
+  gating_caps_triggered: z.array(z.string().trim()),
+});
+
 export const writingReportSchema = z.object({
+  rubric_audit: rubricAuditSchema.optional(),
   coach_summary: nonEmptyStringSchema,
   diagnostic_band: bandScoreSchema,
   target_band: numberSchema.refine((value) => isValidTargetBandOption(value), {
