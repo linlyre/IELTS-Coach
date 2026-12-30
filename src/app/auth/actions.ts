@@ -14,8 +14,16 @@ function getString(formData: FormData, key: string) {
   return typeof value === "string" ? value.trim() : "";
 }
 
-function redirectWithMessage(path: string, message: string, type = "error"): never {
+function redirectWithMessage(
+  path: string,
+  message: string,
+  type = "error",
+  next?: string,
+): never {
   const params = new URLSearchParams({ message, type });
+  if (next && next !== "/write") {
+    params.set("next", next);
+  }
   redirect(`${path}?${params.toString()}`);
 }
 
@@ -85,7 +93,7 @@ export async function login(formData: FormData) {
   const next = normalizeNext(getString(formData, "next"));
 
   if (!email || !password) {
-    redirectWithMessage("/auth/login", "请输入邮箱和密码。");
+    redirectWithMessage("/auth/login", "请输入邮箱和密码。", "error", next);
   }
 
   const supabase = await createClient();
@@ -95,7 +103,7 @@ export async function login(formData: FormData) {
   });
 
   if (error || !data.user) {
-    redirectWithMessage("/auth/login", "登录失败，请检查邮箱和密码。");
+    redirectWithMessage("/auth/login", "登录失败，请检查邮箱和密码。", "error", next);
   }
 
   const profile = await getUserProfile(data.user.id);
@@ -119,15 +127,20 @@ export async function signup(formData: FormData) {
   const next = normalizeNext(getString(formData, "next"));
 
   if (!email || !password || !confirmPassword) {
-    redirectWithMessage("/auth/signup", "请完整填写邮箱、密码和确认密码。");
+    redirectWithMessage(
+      "/auth/signup",
+      "请完整填写邮箱、密码和确认密码。",
+      "error",
+      next,
+    );
   }
 
   if (password.length < 8) {
-    redirectWithMessage("/auth/signup", "密码至少需要 8 位。");
+    redirectWithMessage("/auth/signup", "密码至少需要 8 位。", "error", next);
   }
 
   if (password !== confirmPassword) {
-    redirectWithMessage("/auth/signup", "两次输入的密码不一致。");
+    redirectWithMessage("/auth/signup", "两次输入的密码不一致。", "error", next);
   }
 
   const supabase = await createClient();
@@ -141,7 +154,7 @@ export async function signup(formData: FormData) {
   });
 
   if (error) {
-    redirectWithMessage("/auth/signup", getSignupErrorMessage(error));
+    redirectWithMessage("/auth/signup", getSignupErrorMessage(error), "error", next);
   }
 
   if (data.session && data.user) {
@@ -160,7 +173,12 @@ export async function signup(formData: FormData) {
     });
 
     if (resendError) {
-      redirectWithMessage("/auth/signup", getSignupErrorMessage(resendError));
+      redirectWithMessage(
+        "/auth/signup",
+        getSignupErrorMessage(resendError),
+        "error",
+        next,
+      );
     }
   }
 

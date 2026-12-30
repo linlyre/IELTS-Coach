@@ -14,6 +14,7 @@ import {
   ArrowRight,
   CheckCircle2,
   Clock,
+  Lightbulb,
   Loader2,
   Lock,
   Pause,
@@ -32,7 +33,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { sampleEssay } from "@/lib/mock-data";
+import { sampleEssay, writingTips } from "@/lib/mock-data";
 import { TARGET_BAND_OPTIONS } from "@/lib/profile-options";
 import { TASK2_PROMPT_BANK, type PromptBankItem } from "@/lib/prompt-bank";
 import { TRIAL_STORAGE_KEY, type TrialReportPayload } from "@/lib/trial-types";
@@ -163,6 +164,9 @@ export function TrialWriteForm({ hasUsedTrial }: { hasUsedTrial: boolean }) {
     setElapsedSeconds(0);
     setIsSubmitting(true);
 
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 135_000);
+
     try {
       const response = await fetch("/api/trial/analyze-writing", {
         body: JSON.stringify({
@@ -175,6 +179,7 @@ export function TrialWriteForm({ hasUsedTrial }: { hasUsedTrial: boolean }) {
           "Content-Type": "application/json",
         },
         method: "POST",
+        signal: controller.signal,
       });
 
       const payload = (await response
@@ -203,10 +208,16 @@ export function TrialWriteForm({ hasUsedTrial }: { hasUsedTrial: boolean }) {
       setStatusType("error");
       setStatusMessage("报告数据返回异常，请稍后重试。");
       setIsSubmitting(false);
-    } catch {
+    } catch (error) {
       setStatusType("error");
-      setStatusMessage("网络异常，请检查连接后重试。");
+      if (error instanceof DOMException && error.name === "AbortError") {
+        setStatusMessage("诊断请求超时，你的作文已完整保留，请点击重试。");
+      } else {
+        setStatusMessage("网络异常，你的作文已保留，请检查连接后重试。");
+      }
       setIsSubmitting(false);
+    } finally {
+      window.clearTimeout(timeoutId);
     }
   }
 
@@ -246,40 +257,70 @@ export function TrialWriteForm({ hasUsedTrial }: { hasUsedTrial: boolean }) {
 
   if (isSubmitting) {
     const activeStage = Math.min(STAGES.length - 1, Math.floor(elapsedSeconds / 5));
+    const progressPercent = Math.min(
+      92,
+      Math.max(12, Math.round((elapsedSeconds / 32) * 100)),
+    );
+    const activeTipIndex = Math.floor(elapsedSeconds / 6) % writingTips.length;
 
     return (
-      <Card className="mx-auto max-w-3xl border-[#CFE0CC] bg-white">
+      <Card className="mx-auto max-w-3xl border-[#E2E4DC] bg-white">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-[#123D24]">
-            <Sparkles className="text-[#2F6B45]" size={20} />
+            <Sparkles className="text-[#245B3A]" size={20} />
             正在生成你的免费诊断报告
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-5">
-          <div className="flex items-center gap-2 rounded-2xl bg-[#E8F1E7] px-4 py-3 text-sm font-medium text-[#123D24]">
-            <Loader2 className="animate-spin text-[#2F6B45]" size={16} />
-            已用时 {elapsedSeconds} 秒 · 预计 15-35 秒完成，请勿关闭页面
+          <div className="space-y-2.5">
+            <div className="flex items-center gap-2 rounded-2xl bg-[#E9F2EC] px-4 py-3 text-sm font-medium text-[#123D24]">
+              <Loader2 className="animate-spin text-[#245B3A]" size={16} />
+              <span className="band-num">
+                已用时 {elapsedSeconds} 秒 · 预计 15-35 秒完成，请勿关闭页面
+              </span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-[#E2E4DC]">
+              <div
+                className="shimmer-overlay h-full rounded-full bg-[#245B3A] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {STAGES.map((stage, index) => (
               <div
                 className={
                   index <= activeStage
-                    ? "flex items-center gap-2 rounded-2xl border border-[#2F6B45]/40 bg-[#F3F8F2] p-4 text-sm font-medium text-[#123D24]"
-                    : "flex items-center gap-2 rounded-2xl border border-[#E9EEE8] bg-[#FAFBF7] p-4 text-sm text-[#8A938B]"
+                    ? "flex items-center gap-2 rounded-2xl border border-[#245B3A]/35 bg-[#EBF7F0] p-4 text-sm font-medium text-[#123D24] transition-all duration-300"
+                    : "flex items-center gap-2 rounded-2xl border border-[#EBECE6] bg-[#FAF9F5] p-4 text-sm text-[#7E8881] transition-all duration-300"
                 }
                 key={stage}
               >
                 {index < activeStage ? (
-                  <CheckCircle2 className="text-[#2F6B45]" size={16} />
+                  <CheckCircle2
+                    className="animate-pop-check text-[#1D6B42]"
+                    size={16}
+                  />
                 ) : index === activeStage ? (
-                  <Loader2 className="animate-spin text-[#2F6B45]" size={16} />
+                  <Loader2 className="animate-spin text-[#245B3A]" size={16} />
                 ) : (
-                  <span className="h-4 w-4 rounded-full border-2 border-[#C7D3C5]" />
+                  <span className="h-4 w-4 rounded-full border-2 border-[#E2E4DC]" />
                 )}
                 {stage}
               </div>
             ))}
+          </div>
+          <div
+            className="animate-academic-enter flex items-start gap-3 rounded-2xl border border-[#E8D59C] bg-[#FBF4E4]/75 px-4 py-3.5 text-sm text-[#132018]"
+            key={activeTipIndex}
+          >
+            <Lightbulb className="mt-0.5 shrink-0 text-[#8A5B0E]" size={17} />
+            <div>
+              <p className="text-xs font-semibold text-[#8A5B0E]">考官写作锦囊</p>
+              <p className="mt-0.5 leading-6 text-[#5A665E]">
+                {writingTips[activeTipIndex]}
+              </p>
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -349,8 +390,8 @@ export function TrialWriteForm({ hasUsedTrial }: { hasUsedTrial: boolean }) {
           <CardContent>
             <form className="space-y-4" onSubmit={handleSubmit}>
               <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
-                <label className="space-y-1.5 text-sm font-medium text-[#102014]">
-                  话题分类
+                <label className="block space-y-1.5 text-sm font-medium text-[#132018]">
+                  <span className="block">话题分类</span>
                   <Input
                     list="trial-topic-type-options"
                     onChange={(event) => setTopicType(event.target.value)}
@@ -363,8 +404,8 @@ export function TrialWriteForm({ hasUsedTrial }: { hasUsedTrial: boolean }) {
                     ))}
                   </datalist>
                 </label>
-                <label className="space-y-1.5 text-sm font-medium text-[#102014]">
-                  目标分数
+                <label className="block space-y-1.5 text-sm font-medium text-[#132018]">
+                  <span className="block">目标分数</span>
                   <Select
                     onChange={(event) => setSelectedTargetBand(event.target.value)}
                     value={selectedTargetBand}

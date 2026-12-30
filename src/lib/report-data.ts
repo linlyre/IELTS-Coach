@@ -3,6 +3,10 @@ import "server-only";
 import { writingReport as demoWritingReport } from "@/lib/mock-data";
 import { createClient } from "@/lib/supabase/server";
 import { normalizeCriterionName, normalizeWeaknessTag } from "@/lib/weakness-taxonomy";
+import {
+  isPendingReportTimedOut,
+  PENDING_REPORT_TIMEOUT_MESSAGE,
+} from "@/lib/writing-coach-service";
 
 type CriterionJson = {
   score: number;
@@ -48,6 +52,7 @@ type ReportRow = {
   ai_json: CoachMemoryJson;
   error_message: string | null;
   created_at: string;
+  updated_at: string | null;
   essays: EssayRow | EssayRow[] | null;
 };
 
@@ -268,6 +273,7 @@ export async function getWritingReportView(reportId: string) {
           "ai_json",
           "error_message",
           "created_at",
+          "updated_at",
           "essays(id,prompt,essay_text,task_type,word_count,parent_essay_id,created_at)",
         ].join(","),
       )
@@ -300,6 +306,23 @@ export async function getWritingReportView(reportId: string) {
   }
 
   const reportRow = report as unknown as ReportRow;
+  if (
+    reportRow.status === "pending" &&
+    isPendingReportTimedOut(reportRow.updated_at)
+  ) {
+    await supabase
+      .from("writing_reports")
+      .update({
+        error_message: PENDING_REPORT_TIMEOUT_MESSAGE,
+        status: "failed",
+      })
+      .eq("id", reportId)
+      .eq("status", "pending");
+
+    reportRow.status = "failed";
+    reportRow.error_message = PENDING_REPORT_TIMEOUT_MESSAGE;
+  }
+
   const essay = getEssay(reportRow);
 
   const items = (previewItems ?? []) as PreviewItemRow[];

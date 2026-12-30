@@ -23,6 +23,14 @@ function normalizeNext(next: string | null) {
   return next;
 }
 
+function redirectOnboardingError(message: string, next: string): never {
+  const params = new URLSearchParams({ message });
+  if (next && next !== "/write") {
+    params.set("next", next);
+  }
+  redirect(`/onboarding?${params.toString()}`);
+}
+
 export async function saveOnboarding(formData: FormData) {
   const userId = await requireUserId("/onboarding");
   const targetBand = Number(getString(formData, "targetBand"));
@@ -35,7 +43,7 @@ export async function saveOnboarding(formData: FormData) {
   const next = normalizeNext(getString(formData, "next"));
 
   if (!isValidTargetBandOption(targetBand)) {
-    redirect("/onboarding?message=请选择有效的目标分数。");
+    redirectOnboardingError("请选择有效的目标分数。", next);
   }
 
   const error = await ensureUserProfile(userId, {
@@ -47,7 +55,7 @@ export async function saveOnboarding(formData: FormData) {
   });
 
   if (error) {
-    redirect("/onboarding?message=保存失败，请稍后重试。");
+    redirectOnboardingError("保存失败，请稍后重试。", next);
   }
 
   revalidatePath("/", "layout");

@@ -22,6 +22,25 @@ import { sanitizeErrorMessage } from "@/lib/safe-error";
 
 export type ReportRouteSource = "api" | "regenerate" | "server_action";
 
+export const PENDING_REPORT_TIMEOUT_MS = 150_000;
+export const PENDING_REPORT_TIMEOUT_MESSAGE =
+  "报告生成超时，请点击下方按钮重新生成。";
+
+export function isPendingReportTimedOut(
+  updatedAt: string | null | undefined,
+): boolean {
+  if (!updatedAt) {
+    return false;
+  }
+
+  const updatedAtMs = new Date(updatedAt).getTime();
+  if (!Number.isFinite(updatedAtMs)) {
+    return false;
+  }
+
+  return Date.now() - updatedAtMs >= PENDING_REPORT_TIMEOUT_MS;
+}
+
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -321,7 +340,9 @@ export async function prepareRegenerateReport({
 
   const { data: report } = await supabase
     .from("writing_reports")
-    .select("id,status,target_band,essays(id,prompt,essay_text,word_count,parent_essay_id)")
+    .select(
+      "id,status,target_band,updated_at,essays(id,prompt,essay_text,word_count,parent_essay_id)",
+    )
     .eq("id", reportId)
     .eq("user_id", userId)
     .maybeSingle();
@@ -334,6 +355,7 @@ export async function prepareRegenerateReport({
     id: string;
     status: "pending" | "completed" | "failed";
     target_band: number | null;
+    updated_at: string | null;
     essays:
       | {
           id: string;
@@ -357,7 +379,7 @@ export async function prepareRegenerateReport({
     return { error: "没有找到关联作文。", ok: false, status: 404 };
   }
 
-  if (row.status === "pending") {
+  if (row.status === "pending" && !isPendingReportTimedOut(row.updated_at)) {
     return { error: "该报告正在生成中，请稍候。", ok: false, status: 409 };
   }
 

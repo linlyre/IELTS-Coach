@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Loader2, Sparkles } from "lucide-react";
+import { CheckCircle2, Lightbulb, Loader2, Sparkles } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { writingTips } from "@/lib/mock-data";
 
 const STAGES = [
   {
@@ -81,6 +82,7 @@ export function ReportPendingView({
       }
     }
 
+    void checkStatus();
     const interval = window.setInterval(checkStatus, 2000);
     return () => {
       active = false;
@@ -92,23 +94,40 @@ export function ReportPendingView({
     STAGES.length - 1,
     Math.floor(elapsedSeconds / 6),
   );
+  const progressPercent = Math.min(
+    92,
+    Math.max(12, Math.round((elapsedSeconds / 32) * 100)),
+  );
+  const activeTipIndex = Math.floor(elapsedSeconds / 6) % writingTips.length;
 
   return (
     <div className="space-y-5">
-      <Card className="border-[#CFE0CC] bg-white">
+      <Card className="border-[#E2E4DC] bg-white">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-[#123D24]">
-            <Sparkles className="text-[#2F6B45]" size={20} />
+            <Sparkles className="text-[#245B3A]" size={20} />
             AI 私人教练正在深度诊断你的作文
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#E8F1E7] px-4 py-3 text-sm text-[#123D24]">
-            <span className="flex items-center gap-2 font-medium">
-              <Loader2 className="animate-spin text-[#2F6B45]" size={16} />
-              已用时 {elapsedSeconds} 秒 · 预计 15-40 秒完成，可安心停留或稍后在作文档案查看
-            </span>
-            <span className="text-xs text-[#5F6B61]">本篇字数：{wordCount} 词</span>
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#E9F2EC] px-4 py-3 text-sm text-[#123D24]">
+              <span className="flex items-center gap-2 font-medium">
+                <Loader2 className="animate-spin text-[#245B3A]" size={16} />
+                <span className="band-num">
+                  已用时 {elapsedSeconds} 秒 · 预计 15-40 秒完成，可安心停留或稍后在作文档案查看
+                </span>
+              </span>
+              <span className="band-num text-xs text-[#5A665E]">
+                本篇字数：{wordCount} 词
+              </span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-[#E2E4DC]">
+              <div
+                className="shimmer-overlay h-full rounded-full bg-[#245B3A] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
           </div>
 
           <div className="grid gap-3 md:grid-cols-2">
@@ -120,24 +139,27 @@ export function ReportPendingView({
                 <div
                   className={
                     isDone
-                      ? "rounded-2xl border border-[#CFE0CC] bg-[#F3F8F2] p-4"
+                      ? "rounded-2xl border border-[#BBDAC7] bg-[#EBF7F0] p-4 transition-all duration-300"
                       : isCurrent
-                        ? "rounded-2xl border border-[#2F6B45] bg-[#FAFBF7] p-4 shadow-sm"
-                        : "rounded-2xl border border-[#E9EEE8] bg-[#FAFBF7]/60 p-4 opacity-70"
+                        ? "rounded-2xl border border-[#245B3A] bg-[#FAF9F5] p-4 shadow-sm transition-all duration-300"
+                        : "rounded-2xl border border-[#EBECE6] bg-[#FAF9F5]/60 p-4 opacity-70 transition-all duration-300"
                   }
                   key={stage.title}
                 >
                   <div className="flex items-center gap-2">
                     {isDone ? (
-                      <CheckCircle2 className="text-[#2F6B45]" size={18} />
+                      <CheckCircle2
+                        className="animate-pop-check text-[#1D6B42]"
+                        size={18}
+                      />
                     ) : isCurrent ? (
-                      <Loader2 className="animate-spin text-[#2F6B45]" size={18} />
+                      <Loader2 className="animate-spin text-[#245B3A]" size={18} />
                     ) : (
-                      <span className="inline-block h-4 w-4 rounded-full border-2 border-[#C7D3C5]" />
+                      <span className="inline-block h-4 w-4 rounded-full border-2 border-[#E2E4DC]" />
                     )}
-                    <p className="font-semibold text-[#102014]">{stage.title}</p>
+                    <p className="font-semibold text-[#132018]">{stage.title}</p>
                   </div>
-                  <p className="mt-2 text-sm leading-6 text-[#5F6B61]">
+                  <p className="mt-2 text-sm leading-6 text-[#5A665E]">
                     {stage.detail}
                   </p>
                 </div>
@@ -145,18 +167,44 @@ export function ReportPendingView({
             })}
           </div>
 
+          <div
+            className="animate-academic-enter flex items-start gap-3 rounded-2xl border border-[#E8D59C] bg-[#FBF4E4]/75 px-4 py-3.5 text-sm text-[#132018]"
+            key={activeTipIndex}
+          >
+            <Lightbulb className="mt-0.5 shrink-0 text-[#8A5B0E]" size={17} />
+            <div>
+              <p className="text-xs font-semibold text-[#8A5B0E]">考官写作锦囊</p>
+              <p className="mt-0.5 leading-6 text-[#5A665E]">
+                {writingTips[activeTipIndex]}
+              </p>
+            </div>
+          </div>
+
+          {elapsedSeconds >= 90 ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E2E4DC] bg-[#FAF9F5] px-4 py-3 text-xs text-[#5A665E]">
+              <span>等待时间较长，可能仍在处理或已超时。可手动刷新检查最新状态。</span>
+              <button
+                className="rounded-full border border-[#245B3A]/40 bg-white px-3 py-1 font-medium text-[#123D24] transition hover:bg-[#E9F2EC]"
+                onClick={() => router.refresh()}
+                type="button"
+              >
+                手动刷新状态
+              </button>
+            </div>
+          ) : null}
+
           {pollError ? (
-            <p className="text-xs text-[#8A5A00]">{pollError}</p>
+            <p className="text-xs text-[#946200]">{pollError}</p>
           ) : null}
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="border-[#E2E4DC]">
         <CardHeader>
           <CardTitle className="text-base">本次提交题目</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-sm leading-7 text-[#5F6B61]">{prompt}</p>
+          <p className="text-sm leading-7 text-[#5A665E]">{prompt}</p>
         </CardContent>
       </Card>
     </div>

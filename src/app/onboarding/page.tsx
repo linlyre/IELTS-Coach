@@ -28,7 +28,15 @@ export default async function OnboardingPage({
   searchParams,
 }: OnboardingPageProps) {
   const params = await searchParams;
-  const userId = await requireUserId("/onboarding");
+  const next =
+    params?.next?.startsWith("/") && !params.next.startsWith("//")
+      ? params.next
+      : "/write";
+  const onboardingPath =
+    next !== "/write"
+      ? `/onboarding?next=${encodeURIComponent(next)}`
+      : "/onboarding";
+  const userId = await requireUserId(onboardingPath);
   const profile = await getUserProfile(userId);
 
   return (

@@ -106,6 +106,39 @@ function findAnnotationRange(
 }
 
 /**
+ * 在整篇英文作文中查找模型引用的原句/短语。
+ * 若命中则返回学生原文中的精确切片；若完全未命中（幻觉引用）返回 null。
+ */
+export function findGroundedExcerptInEssay(
+  essayText: string,
+  quote: string,
+): string | null {
+  const needle = quote.trim();
+  if (!essayText || !needle) {
+    return null;
+  }
+
+  const paragraphs = essayText
+    .split(/\n{2,}/)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean);
+
+  for (const paragraph of paragraphs) {
+    const paragraphMap = buildNormalizedMap(paragraph);
+    const range = findAnnotationRange(paragraph, paragraphMap, {
+      id: "grounding-check",
+      text: needle,
+      type: "red",
+    });
+    if (range && range.end > range.start) {
+      return paragraph.slice(range.start, range.end).trim();
+    }
+  }
+
+  return null;
+}
+
+/**
  * 构建非重叠、严格单调递增的高亮片段列表。
  * 规则：按 start 升序；start 相同优先 red 或更短精准错误；已覆盖区域直接跳过，杜绝重复渲染。
  */

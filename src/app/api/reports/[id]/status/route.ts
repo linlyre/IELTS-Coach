@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 
 import { createClient } from "@/lib/supabase/server";
-import { isValidUuid } from "@/lib/writing-coach-service";
+import {
+  isPendingReportTimedOut,
+  isValidUuid,
+  PENDING_REPORT_TIMEOUT_MESSAGE,
+} from "@/lib/writing-coach-service";
 
 type StatusRouteProps = {
   params: Promise<{ id: string }>;
@@ -33,6 +37,25 @@ export async function GET(_request: Request, { params }: StatusRouteProps) {
 
   if (error || !report) {
     return NextResponse.json({ error: "未找到该报告。" }, { status: 404 });
+  }
+
+  if (report.status === "pending" && isPendingReportTimedOut(report.updated_at)) {
+    await supabase
+      .from("writing_reports")
+      .update({
+        error_message: PENDING_REPORT_TIMEOUT_MESSAGE,
+        status: "failed",
+      })
+      .eq("id", id)
+      .eq("user_id", userId)
+      .eq("status", "pending");
+
+    return NextResponse.json({
+      errorMessage: PENDING_REPORT_TIMEOUT_MESSAGE,
+      reportId: report.id,
+      status: "failed",
+      updatedAt: new Date().toISOString(),
+    });
   }
 
   return NextResponse.json({
